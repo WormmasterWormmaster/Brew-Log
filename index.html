@@ -1,0 +1,3017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#b45309" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>BrewLog — Home Brew Recipe & Batch Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ambercraft: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(217, 119, 6, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+    }
+    .timer-active-ring { animation: pulse-ring 1.8s infinite; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen antialiased selection:bg-amber-200 selection:text-stone-900">
+
+  <!-- App Shell -->
+  <div class="flex min-h-screen">
+    <!-- Desktop / Tablet Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 bg-stone-900 text-stone-100 border-r border-stone-800 z-30">
+      <div class="flex items-center gap-3 px-5 py-5 border-b border-stone-800">
+        <div class="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
+          <i data-lucide="beer" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-none">BrewLog</h1>
+          <p class="text-xs text-stone-400 mt-1">Recipes • Brew Day • Graphs</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1.5" id="desktopNav">
+        <button data-nav="recipes" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+          <span>Recipes & Batches</span>
+        </button>
+        <button data-nav="brewday" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+          <span>Active Brew Day</span>
+          <span id="sidebarActiveBadge" class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-600 text-white hidden">1</span>
+        </button>
+        <button data-nav="compare" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span>Compare & Graphs</span>
+        </button>
+        <button data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span>Settings & Backup</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-stone-800">
+        <button id="sidebarAddRecipeBtn" class="w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add / Import Recipe</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col md:pl-64 min-w-0">
+      <!-- Mobile Top Header -->
+      <header class="sticky top-0 z-20 bg-white/95 dark:bg-stone-900/95 backdrop-blur border-b border-stone-200 dark:border-stone-800 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="md:hidden w-8 h-8 rounded-lg bg-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="beer" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="headerTitle" class="text-base sm:text-lg font-bold truncate">Recipes & Batches</h2>
+            <p id="headerSubtitle" class="text-xs text-stone-500 dark:text-stone-400 truncate">Track recipes, brew sessions & comparisons</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="headerThemeBtn" title="Toggle Dark / Garage Mode" class="p-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+          <button id="headerAddRecipeBtn" class="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Add Recipe</span>
+            <span class="sm:hidden">Add</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <main class="flex-1 p-4 sm:p-6 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
+
+        <!-- ==================== VIEW 1: RECIPES ==================== -->
+        <section id="view-recipes" class="view-section space-y-5">
+          <!-- Summary Strip -->
+          <div class="grid grid-cols-3 gap-3" id="recipeSummaryStrip"></div>
+
+          <!-- Search & Filter Bar -->
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="recipeSearchInput" type="text" placeholder="Search recipes, styles, hops, or grains..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="methodFilterBar">
+              <button data-method="All" class="method-pill px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">All</button>
+              <button data-method="All-Grain" class="method-pill px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">All-Grain</button>
+              <button data-method="Extract" class="method-pill px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">Extract</button>
+              <button data-method="Partial Mash" class="method-pill px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">Partial Mash</button>
+            </div>
+          </div>
+
+          <!-- Quick Input Banner -->
+          <div class="bg-gradient-to-r from-amber-700 to-amber-600 rounded-2xl p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div>
+              <p class="text-sm font-bold">Fast Recipe Capture</p>
+              <p class="text-xs text-amber-100 mt-0.5">Snap a photo of a paper brew log, import BeerXML/JSON, or paste a clone recipe.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="quickScanBtn" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl transition">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Scan Photo</span>
+              </button>
+              <button id="quickImportBtn" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl transition">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+                <span>Import Clone</span>
+              </button>
+              <button id="quickManualBtn" class="flex items-center gap-1.5 bg-white text-amber-800 hover:bg-amber-50 text-xs font-bold px-3 py-2 rounded-xl transition">
+                <i data-lucide="pen-line" class="w-4 h-4"></i>
+                <span>Manual</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Recipe Cards Grid -->
+          <div id="recipesGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ==================== VIEW 2: BREW DAY & ACTIVE TRACKER ==================== -->
+        <section id="view-brewday" class="view-section hidden space-y-5">
+          <!-- Active Batch Selector Bar -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <label for="activeBatchSelect" class="block text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-1">Selected Brew Session</label>
+              <select id="activeBatchSelect" class="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="startNewBrewFromTrackerBtn" class="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                <span>New Brew Session</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Brew Tracker Body -->
+          <div id="brewDayContent" class="space-y-5"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: COMPARE & GRAPHS ==================== -->
+        <section id="view-compare" class="view-section hidden space-y-5">
+          <!-- Controls Card -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold">Compare Brew Sessions</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400">Select a recipe to compare batches against each other and against target specs.</p>
+              </div>
+              <select id="compareRecipeSelect" class="sm:w-72 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">Batches Included in Graphs</p>
+              <div id="compareBatchCheckboxes" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <!-- Charts Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h4 class="text-sm font-bold">Fermentation Gravity Curve</h4>
+                  <p class="text-xs text-stone-500 dark:text-stone-400">Gravity drop across fermentation days</p>
+                </div>
+                <span id="gravityUnitBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">SG</span>
+              </div>
+              <div class="relative h-64">
+                <canvas id="chartGravityCurve"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h4 class="text-sm font-bold">Target vs. Actual ABV & Attenuation</h4>
+                  <p class="text-xs text-stone-500 dark:text-stone-400">Batch-to-batch strength & fermentation performance</p>
+                </div>
+              </div>
+              <div class="relative h-64">
+                <canvas id="chartAbvCompare"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4" id="efficiencyChartCard">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h4 class="text-sm font-bold">Mash Efficiency & Tasting Score Trend</h4>
+                <p class="text-xs text-stone-500 dark:text-stone-400">Track brew consistency and overall rating across batches</p>
+              </div>
+            </div>
+            <div class="relative h-64">
+              <canvas id="chartEffTasting"></canvas>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Comparison Table -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 overflow-hidden">
+            <div class="px-4 py-3 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+              <h4 class="text-sm font-bold">Batch Data Comparison Table</h4>
+              <span class="text-xs text-stone-500 dark:text-stone-400" id="compareTableCount">0 batches</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm" id="compareTable"></table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: SETTINGS & BACKUP ==================== -->
+        <section id="view-settings" class="view-section hidden space-y-5">
+          <!-- Units & Appearance -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 space-y-4">
+            <div>
+              <h3 class="text-base font-bold">Units & Display</h3>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Choose your preferred measurement units and screen theme.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="settingUnits" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">Measurement System</label>
+                <select id="settingUnits" class="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 text-sm font-medium">
+                  <option value="US">US (°F, gal, lb, oz)</option>
+                  <option value="Metric">Metric (°C, L, kg, g)</option>
+                </select>
+              </div>
+              <div>
+                <label for="settingGravityUnit" class="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">Gravity Scale</label>
+                <select id="settingGravityUnit" class="w-full bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2 text-sm font-medium">
+                  <option value="SG">Specific Gravity (1.056)</option>
+                  <option value="Plato">Degrees Plato (13.8 °P)</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <label class="w-full flex items-center justify-between gap-3 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2 cursor-pointer">
+                  <span class="text-sm font-medium">Dark / Garage Mode</span>
+                  <input id="settingDarkMode" type="checkbox" class="w-4 h-4 accent-amber-600 rounded" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Customizable Metrics Checkboxes -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold">Tracked Brewing Metrics</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400">Uncheck any fields you don't want to see in Brew Day logs or Comparison tables.</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="metricsSelectAllBtn" class="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline">Check All</button>
+                <span class="text-stone-300 dark:text-stone-700">|</span>
+                <button id="metricsSimplePresetBtn" class="text-xs font-semibold text-stone-600 dark:text-stone-400 hover:underline">Simple Preset</button>
+              </div>
+            </div>
+            <div id="metricTogglesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Multi-Device Backup & Sync -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 space-y-4">
+            <div>
+              <h3 class="text-base font-bold">Backup, Export & Multi-Device Transfer</h3>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Save a backup file to move your recipes and brew logs between your Android phone, brewery tablet, and computer.</p>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <button id="exportJsonBackupBtn" class="flex items-center gap-2 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export Full Backup (.json)</span>
+              </button>
+              <label class="flex items-center gap-2 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-100 text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer transition">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Import Backup (.json)</span>
+                <input id="importJsonBackupInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+              <button id="exportBeerXmlBtn" class="flex items-center gap-2 bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+                <i data-lucide="file-code" class="w-4 h-4"></i>
+                <span>Export Recipes (BeerXML)</span>
+              </button>
+            </div>
+            <div class="pt-3 border-t border-stone-200 dark:border-stone-800 flex flex-wrap gap-2.5">
+              <button id="clearSampleDataBtn" class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">Clear Sample Recipes & Batches</button>
+              <span class="text-stone-300 dark:text-stone-700">|</span>
+              <button id="resetDemoDataBtn" class="text-xs font-semibold text-stone-500 dark:text-stone-400 hover:underline">Restore Demo Data</button>
+            </div>
+          </div>
+
+          <!-- Android Install Tip -->
+          <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-2xl p-4 flex items-start gap-3">
+            <i data-lucide="smartphone" class="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"></i>
+            <div class="text-xs text-amber-950 dark:text-amber-200 space-y-1">
+              <p class="font-bold">Install on Android Home Screen</p>
+              <p>Open this app in Chrome on Android, tap the <strong>⋮ menu</strong> in the top-right corner, and tap <strong>Add to Home screen</strong>. All recipes and brew logs save automatically on your device.</p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-stone-900/95 backdrop-blur border-t border-stone-200 dark:border-stone-800 safe-bottom">
+    <div class="grid grid-cols-4 h-16" id="mobileNav">
+      <button data-nav="recipes" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">
+        <i data-lucide="book-open" class="w-5 h-5"></i>
+        <span>Recipes</span>
+      </button>
+      <button data-nav="brewday" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold relative">
+        <i data-lucide="flame" class="w-5 h-5"></i>
+        <span>Brew Day</span>
+        <span id="mobileActiveDot" class="w-2 h-2 rounded-full bg-amber-600 absolute top-2 right-6 hidden"></span>
+      </button>
+      <button data-nav="compare" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span>Compare</span>
+      </button>
+      <button data-nav="settings" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        <span>Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: RECIPE DETAIL & NESTED BATCHES ==================== -->
+  <div id="recipeDetailModal" class="fixed inset-0 z-50 hidden bg-stone-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="detailSrmBadge" class="w-10 h-10 rounded-xl shrink-0 border border-black/10 shadow-inner"></div>
+          <div class="min-w-0">
+            <h3 id="detailRecipeName" class="text-base sm:text-lg font-bold truncate">Recipe Name</h3>
+            <p id="detailRecipeMeta" class="text-xs text-stone-500 dark:text-stone-400 truncate">Style • Method</p>
+          </div>
+        </div>
+        <button id="closeRecipeDetailBtn" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="recipeDetailBody" class="p-5 overflow-y-auto space-y-5 flex-1"></div>
+      <div class="px-5 py-3.5 border-t border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/80 flex flex-wrap items-center justify-between gap-2">
+        <button id="detailDeleteRecipeBtn" class="text-xs font-semibold text-rose-600 hover:underline px-2 py-1">Delete Recipe</button>
+        <div class="flex items-center gap-2">
+          <button id="detailCompareBatchesBtn" class="px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-semibold hover:bg-stone-100 dark:hover:bg-stone-800 transition">Compare Batches</button>
+          <button id="detailStartBrewBtn" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
+            <i data-lucide="flame" class="w-4 h-4"></i>
+            <span>Brew This Recipe</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / IMPORT / OCR RECIPE ==================== -->
+  <div id="addRecipeModal" class="fixed inset-0 z-50 hidden bg-stone-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold">Add a Beer Recipe</h3>
+        <button id="closeAddRecipeBtn" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 3 Input Mode Tabs -->
+      <div class="px-5 pt-3 border-b border-stone-200 dark:border-stone-800 flex gap-2">
+        <button data-addtab="manual" class="add-tab-btn pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition">Manual Entry</button>
+        <button data-addtab="ocr" class="add-tab-btn pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-1.5">
+          <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+          <span>Photo Scan (OCR)</span>
+        </button>
+        <button data-addtab="import" class="add-tab-btn pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-1.5">
+          <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+          <span>Clone / BeerXML</span>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- TAB A: PHOTO OCR -->
+        <div id="addTab-ocr" class="add-tab-panel hidden space-y-4">
+          <div class="border-2 border-dashed border-stone-300 dark:border-stone-700 rounded-2xl p-5 text-center space-y-3 bg-stone-50 dark:bg-stone-800/40">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center mx-auto">
+              <i data-lucide="camera" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold">Snap or Upload a Physical Recipe Sheet</p>
+              <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">Runs client-side OCR right on your device to pull ingredients, hop times, and gravities into the form.</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2">
+              <label class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer transition">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Take Photo / Choose Image</span>
+                <input id="ocrImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+            </div>
+            <img id="ocrPreviewImg" alt="Recipe preview" class="hidden max-h-48 mx-auto rounded-xl border border-stone-200 dark:border-stone-700 object-contain" />
+            <div id="ocrProgressWrap" class="hidden space-y-1.5 max-w-xs mx-auto">
+              <div class="w-full bg-stone-200 dark:bg-stone-700 rounded-full h-2 overflow-hidden">
+                <div id="ocrProgressBar" class="bg-amber-600 h-2 rounded-full transition-all" style="width:0%"></div>
+              </div>
+              <p id="ocrStatusText" class="text-xs text-stone-500 dark:text-stone-400">Initializing offline OCR...</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label for="ocrRawText" class="block text-xs font-semibold text-stone-600 dark:text-stone-300">Extracted Text (review or edit if needed)</label>
+            <textarea id="ocrRawText" rows="5" placeholder="Extracted recipe text will appear here after scanning..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+            <button id="parseOcrToFormBtn" class="w-full bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-semibold text-xs py-2.5 rounded-xl hover:opacity-90 transition">
+              Parse Text into Recipe Form →
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB B: IMPORT CLONE / BEERXML / JSON -->
+        <div id="addTab-import" class="add-tab-panel hidden space-y-4">
+          <div class="bg-stone-50 dark:bg-stone-800/50 rounded-2xl p-4 border border-stone-200 dark:border-stone-700 space-y-2.5">
+            <p class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">1. Import Standard Brewing File</p>
+            <p class="text-xs text-stone-600 dark:text-stone-300">Supports <strong>BeerXML (.xml)</strong> from Brewer's Friend, BeerSmith, Grainfather, and <strong>BeerJSON / Brewfather (.json)</strong>.</p>
+            <label class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Choose .xml or .json File</span>
+              <input id="recipeFileImportInput" type="file" accept=".xml,.json,text/xml,application/xml,application/json" class="hidden" />
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="clonePasteTextarea" class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">2. Paste Clone Recipe Text</label>
+              <button id="loadSampleCloneBtn" class="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline">Load Sample Clone Text</button>
+            </div>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Copy a recipe from Brewer's Friend, Northern Brewer, MoreBeer, or HomeBrewTalk and paste it below.</p>
+            <textarea id="clonePasteTextarea" rows="7" placeholder="Paste recipe title, OG, FG, grains/extracts, hop schedule, yeast, and mash temp..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+            <button id="parseCloneTextBtn" class="w-full bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-semibold text-xs py-2.5 rounded-xl hover:opacity-90 transition">
+              Parse Pasted Recipe into Form →
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB C: MANUAL ENTRY FORM -->
+        <form id="addTab-manual" class="add-tab-panel space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Recipe Name *</label>
+              <input id="formName" type="text" required placeholder="e.g., Bell's Two Hearted Clone" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Beer Style</label>
+              <input id="formStyle" type="text" placeholder="e.g., American IPA" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Method</label>
+              <select id="formMethod" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2.5 py-2 text-sm">
+                <option value="All-Grain">All-Grain</option>
+                <option value="Extract">Extract</option>
+                <option value="Partial Mash">Partial Mash</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Batch (gal)</label>
+              <input id="formBatchSize" type="number" step="0.25" value="5.0" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Boil (min)</label>
+              <input id="formBoilTime" type="number" value="60" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Target SRM</label>
+              <input id="formSrm" type="number" value="8" min="1" max="45" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Target OG</label>
+              <input id="formOG" type="number" step="0.001" value="1.055" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Target FG</label>
+              <input id="formFG" type="number" step="0.001" value="1.012" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Target IBU</label>
+              <input id="formIBU" type="number" value="35" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div class="bg-amber-50 dark:bg-amber-950/40 rounded-xl px-3 py-1.5 flex flex-col justify-center border border-amber-200 dark:border-amber-900/60">
+              <span class="text-[10px] font-semibold uppercase text-amber-800 dark:text-amber-300">Est. ABV</span>
+              <span id="formEstAbv" class="text-sm font-extrabold text-amber-700 dark:text-amber-400">5.6%</span>
+            </div>
+          </div>
+
+          <!-- Fermentables Dynamic List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Grains / Extracts</label>
+              <button type="button" id="addFermentableRowBtn" class="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline">+ Add Grain / Extract</button>
+            </div>
+            <div id="formFermentablesList" class="space-y-2"></div>
+          </div>
+
+          <!-- Hops Dynamic List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Hop Additions (Timers auto-built)</label>
+              <button type="button" id="addHopRowBtn" class="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline">+ Add Hop</button>
+            </div>
+            <div id="formHopsList" class="space-y-2"></div>
+          </div>
+
+          <!-- Mash / Steep & Yeast -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Mash / Steep Temp (°F)</label>
+              <input id="formMashTemp" type="number" value="152" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Mash / Steep Time (min)</label>
+              <input id="formMashTime" type="number" value="60" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Yeast Strain</label>
+              <input id="formYeast" type="text" placeholder="e.g., Safale US-05" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Fermentation Temp (°F)</label>
+              <input id="formFermTemp" type="number" value="66" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Source / Clone Reference</label>
+              <input id="formSource" type="text" placeholder="e.g., Bound Logbook / Brewer's Friend" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Recipe Notes</label>
+            <textarea id="formNotes" rows="2" placeholder="Water profile, whirlfloc, dry-hop notes..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm"></textarea>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" id="cancelManualRecipeBtn" class="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-semibold">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm">Save Recipe</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: START NEW BREW SESSION ==================== -->
+  <div id="startBrewModal" class="fixed inset-0 z-50 hidden bg-stone-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-stone-900 w-full max-w-md rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Start a New Brew Session</h3>
+        <button id="closeStartBrewBtn" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="newBrewRecipeSelect" class="block text-xs font-semibold mb-1">Choose Recipe</label>
+          <select id="newBrewRecipeSelect" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm font-medium"></select>
+        </div>
+        <div>
+          <label for="newBrewDateInput" class="block text-xs font-semibold mb-1">Brew Date</label>
+          <input id="newBrewDateInput" type="date" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="newBrewNotesInput" class="block text-xs font-semibold mb-1">Initial Batch Notes (optional)</label>
+          <input id="newBrewNotesInput" type="text" placeholder="e.g., Fresh Cascade hops, testing lower mash temp" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelStartBrewBtn" class="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-semibold">Cancel</button>
+        <button id="confirmStartBrewBtn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">Start Brew Day</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMATION DIALOG ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-stone-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-stone-900 w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4">
+      <h3 id="confirmModalTitle" class="text-base font-bold">Confirm Action</h3>
+      <p id="confirmModalMessage" class="text-xs sm:text-sm text-stone-600 dark:text-stone-300"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirmModalCancel" class="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-semibold">Cancel</button>
+        <button id="confirmModalOk" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT METRICS, SAMPLE DATA & STATE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'brewlog_mobile_state_v1';
+
+    const METRIC_DEFINITIONS = [
+      { key: 'preBoil', label: 'Pre-Boil Gravity & Volume', desc: 'Track wort gravity and kettle volume before boiling', group: 'Brew Day', defaultOn: true },
+      { key: 'mashTempEff', label: 'Mash Temp & Mash Efficiency (%)', desc: 'All-grain conversion temp and extraction efficiency', group: 'Brew Day', defaultOn: true },
+      { key: 'mashPh', label: 'Mash pH', desc: 'Target 5.2–5.4 mash acidity reading', group: 'Brew Day', defaultOn: true },
+      { key: 'brewhouseEff', label: 'Brewhouse Efficiency (%)', desc: 'Overall kettle-to-fermenter extraction efficiency', group: 'Brew Day', defaultOn: true },
+      { key: 'fermTemp', label: 'Fermentation Temperature', desc: 'Log daily fermenter temp alongside gravity readings', group: 'Fermentation', defaultOn: true },
+      { key: 'attenuation', label: 'Apparent Attenuation (%)', desc: 'Percentage of sugars fermented by yeast', group: 'Fermentation', defaultOn: true },
+      { key: 'carbonation', label: 'Carbonation & Priming', desc: 'Target CO₂ volumes and priming sugar / keg PSI', group: 'Packaging', defaultOn: true },
+      { key: 'waterChem', label: 'Water Chemistry Notes', desc: 'Salt additions, gypsum, calcium chloride, or RO notes', group: 'Advanced', defaultOn: true },
+      { key: 'tasting', label: 'Tasting Scorecard (1–5)', desc: 'Aroma, appearance, flavor, mouthfeel & overall rating', group: 'Evaluation', defaultOn: true },
+      { key: 'hydrometerCsv', label: 'Wireless Hydrometer CSV Import', desc: 'Import Tilt, RAPT Pill, or iSpindel gravity CSV logs', group: 'Hardware', defaultOn: false }
+    ];
+
+    function buildDefaultMetrics() {
+      const m = {};
+      METRIC_DEFINITIONS.forEach(d => { m[d.key] = d.defaultOn; });
+      return m;
+    }
+
+    function createDemoState() {
+      return {
+        settings: {
+          units: 'US',
+          gravityUnit: 'SG',
+          darkMode: false,
+          soundEnabled: true,
+          metrics: buildDefaultMetrics()
+        },
+        recipes: [
+          {
+            id: 'rec_cascade_pale',
+            name: 'Cascade Pale Ale (Sierra Nevada Clone)',
+            style: 'American Pale Ale',
+            method: 'All-Grain',
+            batchSizeGal: 5.0,
+            boilTimeMin: 60,
+            targetOG: 1.056,
+            targetFG: 1.012,
+            ibu: 38,
+            srm: 8,
+            fermentables: [
+              { name: '2-Row Pale Malt', amountLb: 10.5, type: 'Grain' },
+              { name: 'Crystal 60L', amountLb: 0.75, type: 'Grain' }
+            ],
+            hops: [
+              { name: 'Magnum', amountOz: 0.5, alpha: 12.5, timeMin: 60, use: 'Boil' },
+              { name: 'Perle', amountOz: 0.5, alpha: 7.5, timeMin: 30, use: 'Boil' },
+              { name: 'Cascade', amountOz: 1.0, alpha: 5.5, timeMin: 10, use: 'Boil' },
+              { name: 'Cascade', amountOz: 1.5, alpha: 5.5, timeMin: 0, use: 'Flameout' }
+            ],
+            mashSteps: [
+              { name: 'Saccharification Rest', tempF: 152, durationMin: 60 },
+              { name: 'Mash Out', tempF: 168, durationMin: 10 }
+            ],
+            yeast: 'Safale US-05',
+            fermTempF: 66,
+            carbonationVols: 2.5,
+            waterNotes: 'Balanced pale ale profile: 4g Gypsum, 2g CaCl2 in mash.',
+            notes: 'Classic piney/citrus pale ale. Add 1 Whirlfloc tablet at 15 min.',
+            source: 'Sample Clone Recipe'
+          },
+          {
+            id: 'rec_irish_red',
+            name: 'Copper Creek Irish Red',
+            style: 'Irish Red Ale',
+            method: 'Extract',
+            batchSizeGal: 5.0,
+            boilTimeMin: 60,
+            targetOG: 1.052,
+            targetFG: 1.013,
+            ibu: 24,
+            srm: 14,
+            fermentables: [
+              { name: 'Golden Light Liquid Malt Extract', amountLb: 6.6, type: 'Extract' },
+              { name: 'Crystal 40L (Steeping)', amountLb: 0.5, type: 'Steep' },
+              { name: 'Roasted Barley (Steeping)', amountLb: 0.25, type: 'Steep' }
+            ],
+            hops: [
+              { name: 'East Kent Goldings', amountOz: 1.0, alpha: 5.0, timeMin: 60, use: 'Boil' },
+              { name: 'Fuggle', amountOz: 0.5, alpha: 4.5, timeMin: 15, use: 'Boil' }
+            ],
+            mashSteps: [
+              { name: 'Specialty Grain Steep', tempF: 155, durationMin: 20 }
+            ],
+            yeast: 'Wyeast 1084 Irish Ale',
+            fermTempF: 65,
+            carbonationVols: 2.2,
+            waterNotes: 'Filtered tap water with 1/2 Campden tablet.',
+            notes: 'Remove steeping bag before bringing to boil. Stir LME off heat to prevent scorching.',
+            source: 'Sample Extract Kit'
+          },
+          {
+            id: 'rec_choctaw_ipa',
+            name: 'Choctaw Creek West Coast IPA',
+            style: 'American IPA',
+            method: 'All-Grain',
+            batchSizeGal: 5.0,
+            boilTimeMin: 60,
+            targetOG: 1.066,
+            targetFG: 1.012,
+            ibu: 65,
+            srm: 7,
+            fermentables: [
+              { name: '2-Row Pale Malt', amountLb: 12.0, type: 'Grain' },
+              { name: 'Munich Malt 10L', amountLb: 1.0, type: 'Grain' },
+              { name: 'Carapils', amountLb: 0.5, type: 'Grain' }
+            ],
+            hops: [
+              { name: 'Centennial', amountOz: 1.0, alpha: 10.0, timeMin: 60, use: 'Boil' },
+              { name: 'Simcoe', amountOz: 1.0, alpha: 13.0, timeMin: 15, use: 'Boil' },
+              { name: 'Citra', amountOz: 1.5, alpha: 12.0, timeMin: 0, use: 'Flameout' },
+              { name: 'Mosaic', amountOz: 2.0, alpha: 12.2, timeMin: 0, use: 'Dry Hop' }
+            ],
+            mashSteps: [
+              { name: 'Single Infusion Mash', tempF: 150, durationMin: 60 }
+            ],
+            yeast: 'WLP001 California Ale',
+            fermTempF: 67,
+            carbonationVols: 2.5,
+            waterNotes: 'Hop-forward sulfate profile: 7g Gypsum, 2g CaCl2.',
+            notes: 'Dry hop Mosaic on Day 7 for 4 days, then cold crash to 36°F.',
+            source: 'House Recipe'
+          }
+        ],
+        batches: [
+          {
+            id: 'bat_pale_1',
+            recipeId: 'rec_cascade_pale',
+            batchNumber: 1,
+            brewDate: '2026-08-15',
+            status: 'Completed',
+            actualMashTempF: 154,
+            actualMashPh: 5.45,
+            preBoilVolGal: 6.4,
+            preBoilGravity: 1.044,
+            fermenterVolGal: 5.1,
+            actualOG: 1.053,
+            actualFG: 1.014,
+            mashEfficiencyPct: 68,
+            brewhouseEfficiencyPct: 64,
+            carbonationVols: 2.4,
+            primingSugarOz: 4.1,
+            brewNotes: 'Mash ran 2°F hot; slightly fuller body and lower efficiency than target.',
+            completedSteps: [],
+            fermentationLogs: [
+              { day: 0, date: '2026-08-15', gravity: 1.053, tempF: 67, note: 'Pitched US-05' },
+              { day: 2, date: '2026-08-17', gravity: 1.036, tempF: 68, note: 'Active krausen' },
+              { day: 4, date: '2026-08-19', gravity: 1.021, tempF: 67, note: 'Slowing down' },
+              { day: 7, date: '2026-08-22', gravity: 1.015, tempF: 66, note: 'Clearing up' },
+              { day: 12, date: '2026-08-27', gravity: 1.014, tempF: 66, note: 'Stable FG, kegged' }
+            ],
+            tasting: { aroma: 4, appearance: 4, flavor: 4, mouthfeel: 3.5, overall: 4.0, notes: 'Solid citrus aroma, a touch sweet.', nextTimeChanges: 'Tighten grain mill gap and hit 152°F mash.' }
+          },
+          {
+            id: 'bat_pale_2',
+            recipeId: 'rec_cascade_pale',
+            batchNumber: 2,
+            brewDate: '2026-09-22',
+            status: 'Completed',
+            actualMashTempF: 152,
+            actualMashPh: 5.32,
+            preBoilVolGal: 6.5,
+            preBoilGravity: 1.047,
+            fermenterVolGal: 5.0,
+            actualOG: 1.056,
+            actualFG: 1.012,
+            mashEfficiencyPct: 73,
+            brewhouseEfficiencyPct: 69,
+            carbonationVols: 2.5,
+            primingSugarOz: 4.4,
+            brewNotes: 'Dialed in strike water temp and grain crush. Hit target OG right on the nose.',
+            completedSteps: [],
+            fermentationLogs: [
+              { day: 0, date: '2026-09-22', gravity: 1.056, tempF: 66, note: 'Pitched US-05' },
+              { day: 2, date: '2026-09-24', gravity: 1.032, tempF: 66, note: 'Vigorous fermentation' },
+              { day: 4, date: '2026-09-26', gravity: 1.017, tempF: 66, note: 'Clean aroma' },
+              { day: 7, date: '2026-09-29', gravity: 1.012, tempF: 65, note: 'Hit target FG' },
+              { day: 12, date: '2026-10-04', gravity: 1.012, tempF: 38, note: 'Cold crashed & kegged' }
+            ],
+            tasting: { aroma: 4.5, appearance: 4.5, flavor: 4.5, mouthfeel: 4.5, overall: 4.6, notes: 'Crisp, bright Cascade hop pop, crystal clear.', nextTimeChanges: 'Try bumping flameout Cascade by 0.5 oz.' }
+          },
+          {
+            id: 'bat_pale_3',
+            recipeId: 'rec_cascade_pale',
+            batchNumber: 3,
+            brewDate: '2026-10-28',
+            status: 'Completed',
+            actualMashTempF: 151,
+            actualMashPh: 5.28,
+            preBoilVolGal: 6.5,
+            preBoilGravity: 1.049,
+            fermenterVolGal: 5.0,
+            actualOG: 1.058,
+            actualFG: 1.011,
+            mashEfficiencyPct: 76,
+            brewhouseEfficiencyPct: 72,
+            carbonationVols: 2.5,
+            primingSugarOz: 4.4,
+            brewNotes: 'Added 0.5 oz extra Cascade at flameout and 15-min whirlpool at 175°F.',
+            completedSteps: [],
+            fermentationLogs: [
+              { day: 0, date: '2026-10-28', gravity: 1.058, tempF: 65, note: 'Pitched healthy US-05' },
+              { day: 2, date: '2026-10-30', gravity: 1.030, tempF: 66, note: 'Fast takeoff' },
+              { day: 4, date: '2026-11-01', gravity: 1.015, tempF: 66, note: 'Dropping steady' },
+              { day: 7, date: '2026-11-04', gravity: 1.011, tempF: 65, note: 'Dry finish' },
+              { day: 12, date: '2026-11-09', gravity: 1.011, tempF: 36, note: 'Kegged at 12 PSI' }
+            ],
+            tasting: { aroma: 5, appearance: 4.5, flavor: 4.8, mouthfeel: 4.5, overall: 4.8, notes: 'Best batch yet! Grapefruit & pine jump out of the glass.', nextTimeChanges: 'Lock this exact process in as house standard.' }
+          },
+          {
+            id: 'bat_red_1',
+            recipeId: 'rec_irish_red',
+            batchNumber: 1,
+            brewDate: '2026-09-05',
+            status: 'Completed',
+            actualMashTempF: 155,
+            actualMashPh: null,
+            preBoilVolGal: 3.5,
+            preBoilGravity: null,
+            fermenterVolGal: 5.0,
+            actualOG: 1.051,
+            actualFG: 1.014,
+            mashEfficiencyPct: null,
+            brewhouseEfficiencyPct: null,
+            carbonationVols: 2.2,
+            primingSugarOz: 3.6,
+            brewNotes: 'Partial boil extract batch topped up to 5 gal with chilled filtered water.',
+            completedSteps: [],
+            fermentationLogs: [
+              { day: 0, date: '2026-09-05', gravity: 1.051, tempF: 66, note: 'Pitched Wyeast 1084' },
+              { day: 3, date: '2026-09-08', gravity: 1.028, tempF: 65, note: 'Steady airlock' },
+              { day: 7, date: '2026-09-12', gravity: 1.015, tempF: 65, note: 'Nice ruby color' },
+              { day: 14, date: '2026-09-19', gravity: 1.014, tempF: 65, note: 'Bottled with corn sugar' }
+            ],
+            tasting: { aroma: 4, appearance: 4.5, flavor: 4.2, mouthfeel: 4, overall: 4.2, notes: 'Smooth caramel & toasted malt finish.', nextTimeChanges: 'Try full-volume 5 gal boil next time.' }
+          },
+          {
+            id: 'bat_red_2',
+            recipeId: 'rec_irish_red',
+            batchNumber: 2,
+            brewDate: '2026-10-18',
+            status: 'Completed',
+            actualMashTempF: 154,
+            actualMashPh: null,
+            preBoilVolGal: 6.0,
+            preBoilGravity: null,
+            fermenterVolGal: 5.0,
+            actualOG: 1.053,
+            actualFG: 1.012,
+            mashEfficiencyPct: null,
+            brewhouseEfficiencyPct: null,
+            carbonationVols: 2.3,
+            primingSugarOz: 3.8,
+            brewNotes: 'Full volume boil, late LME addition at 15 min kept color brighter copper-red.',
+            completedSteps: [],
+            fermentationLogs: [
+              { day: 0, date: '2026-10-18', gravity: 1.053, tempF: 65, note: 'Pitched Wyeast 1084' },
+              { day: 3, date: '2026-10-21', gravity: 1.024, tempF: 65, note: 'Clean ferment' },
+              { day: 7, date: '2026-10-25', gravity: 1.013, tempF: 64, note: 'Almost finished' },
+              { day: 14, date: '2026-11-01', gravity: 1.012, tempF: 64, note: 'Kegged' }
+            ],
+            tasting: { aroma: 4.4, appearance: 5, flavor: 4.6, mouthfeel: 4.5, overall: 4.6, notes: 'Bright ruby-copper clarity and cleaner malt profile.', nextTimeChanges: 'Keep late extract addition!' }
+          },
+          {
+            id: 'bat_ipa_1',
+            recipeId: 'rec_choctaw_ipa',
+            batchNumber: 1,
+            brewDate: '2026-11-24',
+            status: 'Fermenting',
+            actualMashTempF: 150,
+            actualMashPh: 5.31,
+            preBoilVolGal: 6.5,
+            preBoilGravity: 1.055,
+            fermenterVolGal: 5.0,
+            actualOG: 1.065,
+            actualFG: 1.018,
+            mashEfficiencyPct: 74,
+            brewhouseEfficiencyPct: 70,
+            carbonationVols: 2.5,
+            primingSugarOz: 4.4,
+            brewNotes: 'Smooth brew day. Dry hop Mosaic scheduled for Day 7 (Dec 1).',
+            completedSteps: [0, 1, 2, 3, 4],
+            fermentationLogs: [
+              { day: 0, date: '2026-11-24', gravity: 1.065, tempF: 67, note: 'Pitched WLP001 starter' },
+              { day: 2, date: '2026-11-26', gravity: 1.041, tempF: 68, note: 'Heavy krausen' },
+              { day: 4, date: '2026-11-28', gravity: 1.024, tempF: 67, note: 'Tropical hop aroma' },
+              { day: 6, date: '2026-11-30', gravity: 1.018, tempF: 67, note: 'Ready for dry hop tomorrow' }
+            ],
+            tasting: { aroma: 0, appearance: 0, flavor: 0, mouthfeel: 0, overall: 0, notes: '', nextTimeChanges: '' }
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let currentView = 'recipes';
+    let recipeMethodFilter = 'All';
+    let selectedDetailRecipeId = null;
+    let activeBatchId = null;
+    let compareRecipeId = 'rec_cascade_pale';
+    let selectedCompareBatchIds = new Set();
+
+    // Timer Runtime State
+    let timerInterval = null;
+    let timerStepIndex = 0;
+    let timerSecondsLeft = 0;
+    let timerRunning = false;
+
+    // Chart.js Instances
+    let chartInstances = {
+      activeFerm: null,
+      gravityCurve: null,
+      abvCompare: null,
+      effTasting: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.recipes) && Array.isArray(parsed.batches)) {
+            parsed.settings = parsed.settings || {};
+            parsed.settings.metrics = Object.assign(buildDefaultMetrics(), parsed.settings.metrics || {});
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return createDemoState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. BREWING MATH, UNIT CONVERSIONS & COLOR HELPERS
+    // =========================================================================
+    function calcAbv(og, fg) {
+      const o = parseFloat(og);
+      const f = parseFloat(fg);
+      if (!Number.isFinite(o) || !Number.isFinite(f) || o <= f || o < 1) return null;
+      return ((o - f) * 131.25);
+    }
+
+    function calcAttenuation(og, fg) {
+      const o = parseFloat(og);
+      const f = parseFloat(fg);
+      if (!Number.isFinite(o) || !Number.isFinite(f) || o <= 1.0005 || f > o) return null;
+      return (((o - f) / (o - 1)) * 100);
+    }
+
+    function sgToPlato(sg) {
+      const g = parseFloat(sg);
+      if (!Number.isFinite(g) || g < 0.99) return null;
+      return (-1 * 616.868) + (1111.14 * g) - (630.272 * g * g) + (135.997 * g * g * g);
+    }
+
+    function formatGravity(sg) {
+      const g = parseFloat(sg);
+      if (!Number.isFinite(g)) return '—';
+      if (state.settings.gravityUnit === 'Plato') {
+        const p = sgToPlato(g);
+        return p !== null ? `${p.toFixed(1)} °P` : '—';
+      }
+      return g.toFixed(3);
+    }
+
+    function formatTemp(f) {
+      const t = parseFloat(f);
+      if (!Number.isFinite(t)) return '—';
+      if (state.settings.units === 'Metric') {
+        return `${(((t - 32) * 5) / 9).toFixed(1)}°C`;
+      }
+      return `${Math.round(t * 10) / 10}°F`;
+    }
+
+    function formatVol(gal) {
+      const v = parseFloat(gal);
+      if (!Number.isFinite(v)) return '—';
+      if (state.settings.units === 'Metric') {
+        return `${(v * 3.78541).toFixed(1)} L`;
+      }
+      return `${v.toFixed(1)} gal`;
+    }
+
+    function formatWeightLb(lb) {
+      const w = parseFloat(lb);
+      if (!Number.isFinite(w)) return '—';
+      if (state.settings.units === 'Metric') {
+        return `${(w * 0.453592).toFixed(2)} kg`;
+      }
+      return `${w} lb`;
+    }
+
+    function formatWeightOz(oz) {
+      const w = parseFloat(oz);
+      if (!Number.isFinite(w)) return '—';
+      if (state.settings.units === 'Metric') {
+        return `${Math.round(w * 28.3495)} g`;
+      }
+      return `${w} oz`;
+    }
+
+    function srmToHex(srm) {
+      const s = Math.max(1, Math.min(40, Math.round(Number(srm) || 6)));
+      const table = [
+        '#FFE699','#FFD878','#FFCA5A','#FFBF42','#FBB123','#F8A600','#F39C00','#EA8F00',
+        '#E58500','#DE7C00','#D77200','#CF6900','#CB6200','#C35900','#BB5100','#B54C00',
+        '#B04500','#A63E00','#A13700','#9B3200','#952D00','#8E2900','#882300','#821E00',
+        '#7B1A00','#771900','#701400','#6A0E00','#660D00','#5E0B00','#5A0A02','#520907',
+        '#4C0505','#470606','#440607','#3F0708','#3B0607','#3A070B','#36080A','#240808'
+      ];
+      return table[s - 1] || '#D97706';
+    }
+
+    function statusBadgeClass(status) {
+      switch (status) {
+        case 'Brewing': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200';
+        case 'Fermenting': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200';
+        case 'Conditioning': return 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200';
+        case 'Completed': return 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300';
+        default: return 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API TIMER ALARM & TOASTS / CONFIRM DIALOG
+    // =========================================================================
+    function playAlarmChime() {
+      if (!state.settings.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [587.33, 880, 1174.66];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.16);
+          gain.gain.setValueAtTime(0.22, ctx.currentTime + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.16);
+          osc.stop(ctx.currentTime + i * 0.16 + 0.42);
+        });
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+          ? 'bg-emerald-600 text-white'
+          : 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    let confirmCallback = null;
+    function showConfirm(title, message, onOk) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION & THEME
+    // =========================================================================
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.settings.darkMode) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      const themeBtn = document.getElementById('headerThemeBtn');
+      if (themeBtn) {
+        themeBtn.innerHTML = `<i data-lucide="${state.settings.darkMode ? 'sun' : 'moon'}" class="w-4 h-4"></i>`;
+      }
+      const dmCheck = document.getElementById('settingDarkMode');
+      if (dmCheck) dmCheck.checked = !!state.settings.darkMode;
+    }
+
+    function switchView(viewName) {
+      currentView = viewName;
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.remove('hidden');
+
+      const titles = {
+        recipes: ['Recipes & Batches', 'Tap any recipe to view ingredients & logged brew sessions'],
+        brewday: ['Active Brew Day & Fermentation', 'Guided timers, alarms, and live batch readings'],
+        compare: ['Compare Batches & Graphs', 'Side-by-side fermentation curves, ABV & efficiency'],
+        settings: ['Settings & Backup', 'Customize tracked metrics, units, and multi-device backup']
+      };
+      document.getElementById('headerTitle').textContent = titles[viewName][0];
+      document.getElementById('headerSubtitle').textContent = titles[viewName][1];
+
+      // Update Desktop Nav
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+          active ? 'bg-amber-600 text-white shadow' : 'text-stone-300 hover:bg-stone-800 hover:text-white'
+        }`;
+      });
+
+      // Update Mobile Nav
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.className = `nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold relative ${
+          active ? 'text-amber-600 dark:text-amber-400' : 'text-stone-500 dark:text-stone-400'
+        }`;
+      });
+
+      updateActiveBadges();
+      if (viewName === 'recipes') renderRecipesView();
+      if (viewName === 'brewday') renderBrewDayView();
+      if (viewName === 'compare') renderCompareView();
+      if (viewName === 'settings') renderSettingsView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateActiveBadges() {
+      const activeCount = state.batches.filter(b => b.status === 'Brewing' || b.status === 'Fermenting' || b.status === 'Conditioning').length;
+      const sb = document.getElementById('sidebarActiveBadge');
+      const md = document.getElementById('mobileActiveDot');
+      if (sb) {
+        sb.textContent = String(activeCount);
+        sb.classList.toggle('hidden', activeCount === 0);
+      }
+      if (md) md.classList.toggle('hidden', activeCount === 0);
+    }
+
+    // =========================================================================
+    // 5. VIEW 1: RECIPES & NESTED BATCHES
+    // =========================================================================
+    function renderRecipesView() {
+      const totalRecipes = state.recipes.length;
+      const totalBatches = state.batches.length;
+      const activeBatches = state.batches.filter(b => b.status !== 'Completed').length;
+
+      document.getElementById('recipeSummaryStrip').innerHTML = `
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3.5">
+          <p class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Recipes</p>
+          <p class="text-xl font-extrabold mt-0.5">${totalRecipes}</p>
+        </div>
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3.5">
+          <p class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Brew Logs</p>
+          <p class="text-xl font-extrabold mt-0.5">${totalBatches}</p>
+        </div>
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3.5">
+          <p class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Active</p>
+          <p class="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">${activeBatches}</p>
+        </div>
+      `;
+
+      // Method filter pills
+      document.querySelectorAll('.method-pill').forEach(btn => {
+        const active = btn.dataset.method === recipeMethodFilter;
+        btn.className = `method-pill px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+          active
+            ? 'bg-stone-900 dark:bg-amber-600 text-white shadow-sm'
+            : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800'
+        }`;
+      });
+
+      const q = (document.getElementById('recipeSearchInput').value || '').trim().toLowerCase();
+      const filtered = state.recipes.filter(r => {
+        if (recipeMethodFilter !== 'All' && r.method !== recipeMethodFilter) return false;
+        if (!q) return true;
+        const hay = [
+          r.name, r.style, r.method, r.yeast, r.notes,
+          ...(r.fermentables || []).map(f => f.name),
+          ...(r.hops || []).map(h => h.name)
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      const grid = document.getElementById('recipesGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-2">
+            <p class="text-sm font-bold">No recipes match your filter</p>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Try clearing your search or tap Add Recipe to scan, import, or enter a new brew.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(r => {
+        const batches = state.batches.filter(b => b.recipeId === r.id).sort((a, b) => b.batchNumber - a.batchNumber);
+        const estAbv = calcAbv(r.targetOG, r.targetFG);
+        const latest = batches[0];
+        const avgRating = batches.filter(b => b.tasting && b.tasting.overall > 0);
+        const ratingStr = avgRating.length
+          ? (avgRating.reduce((s, b) => s + Number(b.tasting.overall), 0) / avgRating.length).toFixed(1)
+          : null;
+
+        return `
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 flex flex-col justify-between gap-3 hover:border-amber-400 dark:hover:border-amber-600 transition shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-xl shrink-0 border border-black/10 flex items-center justify-center shadow-inner" style="background:${srmToHex(r.srm)}">
+                <span class="text-[10px] font-extrabold text-white drop-shadow">${r.srm || '?'}°</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm sm:text-base font-bold truncate">${escapeHtml(r.name)}</h3>
+                </div>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">${escapeHtml(r.style || 'Custom Style')} • <span class="font-semibold text-stone-700 dark:text-stone-300">${escapeHtml(r.method)}</span> • ${formatVol(r.batchSizeGal)}</p>
+              </div>
+              ${ratingStr ? `<span class="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 rounded-lg shrink-0">★ ${ratingStr}</span>` : ''}
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 bg-stone-50 dark:bg-stone-800/60 rounded-xl p-2.5 text-center">
+              <div>
+                <p class="text-[10px] font-semibold text-stone-400 uppercase">OG</p>
+                <p class="text-xs font-bold">${formatGravity(r.targetOG)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold text-stone-400 uppercase">FG</p>
+                <p class="text-xs font-bold">${formatGravity(r.targetFG)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold text-stone-400 uppercase">ABV</p>
+                <p class="text-xs font-bold">${estAbv ? estAbv.toFixed(1) + '%' : '—'}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold text-stone-400 uppercase">IBU</p>
+                <p class="text-xs font-bold">${r.ibu || '—'}</p>
+              </div>
+            </div>
+
+            <!-- Nested Brew Sessions Preview -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-stone-600 dark:text-stone-300">${batches.length} Brew Session${batches.length === 1 ? '' : 's'} Logged</span>
+                ${latest ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${statusBadgeClass(latest.status)}">Latest: #${latest.batchNumber} (${latest.status})</span>` : '<span class="text-[11px] text-stone-400">Not brewed yet</span>'}
+              </div>
+              ${batches.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${batches.slice(0, 3).map(b => {
+                    const abv = calcAbv(b.actualOG, b.actualFG);
+                    return `<button data-open-batch="${b.id}" class="text-[11px] px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-stone-700 dark:text-stone-200 font-medium transition">
+                      Batch #${b.batchNumber} (${b.brewDate.slice(5)}) ${abv ? '• ' + abv.toFixed(1) + '%' : ''}
+                    </button>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="flex items-center gap-2 pt-1 border-t border-stone-100 dark:border-stone-800">
+              <button data-view-recipe="${r.id}" class="flex-1 py-2 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-xs font-semibold transition">
+                Recipe & Logs
+              </button>
+              ${batches.length >= 2 ? `
+                <button data-compare-recipe="${r.id}" class="py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold transition">
+                  Graph
+                </button>
+              ` : ''}
+              <button data-brew-recipe="${r.id}" class="flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                <span>Brew</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Attach listeners
+      grid.querySelectorAll('[data-view-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => openRecipeDetail(btn.dataset.viewRecipe));
+      });
+      grid.querySelectorAll('[data-brew-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => openStartBrewModal(btn.dataset.brewRecipe));
+      });
+      grid.querySelectorAll('[data-compare-recipe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          compareRecipeId = btn.dataset.compareRecipe;
+          selectedCompareBatchIds = new Set(state.batches.filter(b => b.recipeId === compareRecipeId).map(b => b.id));
+          switchView('compare');
+        });
+      });
+      grid.querySelectorAll('[data-open-batch]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeBatchId = btn.dataset.openBatch;
+          switchView('brewday');
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openRecipeDetail(recipeId) {
+      const r = state.recipes.find(x => x.id === recipeId);
+      if (!r) return;
+      selectedDetailRecipeId = recipeId;
+      const batches = state.batches.filter(b => b.recipeId === r.id).sort((a, b) => b.batchNumber - a.batchNumber);
+      const estAbv = calcAbv(r.targetOG, r.targetFG);
+
+      document.getElementById('detailSrmBadge').style.background = srmToHex(r.srm);
+      document.getElementById('detailRecipeName').textContent = r.name;
+      document.getElementById('detailRecipeMeta').textContent = `${r.style || 'Custom'} • ${r.method} • ${formatVol(r.batchSizeGal)} • ${r.boilTimeMin} min boil`;
+
+      document.getElementById('detailCompareBatchesBtn').classList.toggle('hidden', batches.length < 1);
+
+      document.getElementById('recipeDetailBody').innerHTML = `
+        <div class="grid grid-cols-4 gap-2 bg-stone-50 dark:bg-stone-800/70 rounded-2xl p-3 text-center">
+          <div><p class="text-[10px] font-semibold text-stone-400 uppercase">Target OG</p><p class="text-sm font-bold">${formatGravity(r.targetOG)}</p></div>
+          <div><p class="text-[10px] font-semibold text-stone-400 uppercase">Target FG</p><p class="text-sm font-bold">${formatGravity(r.targetFG)}</p></div>
+          <div><p class="text-[10px] font-semibold text-stone-400 uppercase">Est. ABV</p><p class="text-sm font-bold">${estAbv ? estAbv.toFixed(1) + '%' : '—'}</p></div>
+          <div><p class="text-[10px] font-semibold text-stone-400 uppercase">IBU / SRM</p><p class="text-sm font-bold">${r.ibu || '—'} / ${r.srm || '—'}</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Fermentables</h4>
+            <ul class="space-y-1.5 text-xs">
+              ${(r.fermentables || []).map(f => `
+                <li class="flex justify-between items-center bg-stone-50 dark:bg-stone-800/50 px-3 py-2 rounded-xl">
+                  <span class="font-medium">${escapeHtml(f.name)}</span>
+                  <span class="font-bold text-amber-700 dark:text-amber-400">${formatWeightLb(f.amountLb)}</span>
+                </li>
+              `).join('') || '<li class="text-stone-400">None listed</li>'}
+            </ul>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Hop Schedule</h4>
+            <ul class="space-y-1.5 text-xs">
+              ${(r.hops || []).map(h => `
+                <li class="flex justify-between items-center bg-stone-50 dark:bg-stone-800/50 px-3 py-2 rounded-xl">
+                  <span><span class="font-medium">${escapeHtml(h.name)}</span> <span class="text-stone-400">(${escapeHtml(h.use)}${h.use === 'Boil' ? ' @ ' + h.timeMin + 'm' : ''})</span></span>
+                  <span class="font-bold text-emerald-700 dark:text-emerald-400">${formatWeightOz(h.amountOz)}</span>
+                </li>
+              `).join('') || '<li class="text-stone-400">None listed</li>'}
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-stone-50 dark:bg-stone-800/50 rounded-xl p-3 space-y-1">
+            <p class="font-bold text-stone-500 dark:text-stone-400 uppercase text-[10px]">Mash / Steep Schedule</p>
+            ${(r.mashSteps || []).map(m => `<p class="font-medium">${escapeHtml(m.name)}: <strong>${formatTemp(m.tempF)}</strong> for <strong>${m.durationMin} min</strong></p>`).join('') || '<p class="text-stone-400">Standard extract boil</p>'}
+          </div>
+          <div class="bg-stone-50 dark:bg-stone-800/50 rounded-xl p-3 space-y-1">
+            <p class="font-bold text-stone-500 dark:text-stone-400 uppercase text-[10px]">Yeast & Fermentation</p>
+            <p class="font-medium">${escapeHtml(r.yeast || 'Not specified')}</p>
+            <p class="text-stone-500 dark:text-stone-400">Target Ferm Temp: <strong>${formatTemp(r.fermTempF)}</strong></p>
+          </div>
+        </div>
+
+        ${state.settings.metrics.waterChem && r.waterNotes ? `
+          <div class="text-xs bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-xl p-3">
+            <span class="font-bold text-sky-800 dark:text-sky-300">Water Profile:</span> ${escapeHtml(r.waterNotes)}
+          </div>
+        ` : ''}
+
+        ${r.notes ? `<p class="text-xs text-stone-600 dark:text-stone-300 bg-stone-50 dark:bg-stone-800/40 rounded-xl p-3"><strong>Notes:</strong> ${escapeHtml(r.notes)}</p>` : ''}
+
+        <!-- Brew Sessions Underneath This Recipe -->
+        <div class="space-y-2.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Brew Sessions Under This Recipe (${batches.length})</h4>
+          </div>
+          ${batches.length === 0 ? `
+            <p class="text-xs text-stone-500 dark:text-stone-400 py-3 text-center bg-stone-50 dark:bg-stone-800/40 rounded-xl">No brew sessions logged yet. Tap "Brew This Recipe" to start Batch #1.</p>
+          ` : `
+            <div class="space-y-2">
+              ${batches.map(b => {
+                const abv = calcAbv(b.actualOG, b.actualFG);
+                const att = calcAttenuation(b.actualOG, b.actualFG);
+                return `
+                  <div class="border border-stone-200 dark:border-stone-700 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:border-amber-400 transition">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-bold">Batch #${b.batchNumber}</span>
+                        <span class="text-[11px] text-stone-500 dark:text-stone-400">${b.brewDate}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${statusBadgeClass(b.status)}">${b.status}</span>
+                        ${state.settings.metrics.tasting && b.tasting && b.tasting.overall > 0 ? `<span class="text-xs font-bold text-amber-600 dark:text-amber-400">★ ${b.tasting.overall}</span>` : ''}
+                      </div>
+                      <p class="text-xs text-stone-600 dark:text-stone-300">
+                        OG <strong>${formatGravity(b.actualOG)}</strong> • FG <strong>${formatGravity(b.actualFG)}</strong> • ABV <strong>${abv ? abv.toFixed(1) + '%' : '—'}</strong>
+                        ${state.settings.metrics.attenuation && att ? ` • Atten <strong>${att.toFixed(0)}%</strong>` : ''}
+                        ${state.settings.metrics.mashTempEff && b.mashEfficiencyPct ? ` • Eff <strong>${b.mashEfficiencyPct}%</strong>` : ''}
+                      </p>
+                      ${b.brewNotes ? `<p class="text-[11px] text-stone-500 dark:text-stone-400 italic">"${escapeHtml(b.brewNotes)}"</p>` : ''}
+                    </div>
+                    <button data-detail-open-batch="${b.id}" class="shrink-0 px-3 py-1.5 rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition">
+                      Open Log
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+
+      document.querySelectorAll('[data-detail-open-batch]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeBatchId = btn.dataset.detailOpenBatch;
+          document.getElementById('recipeDetailModal').classList.add('hidden');
+          switchView('brewday');
+        });
+      });
+
+      document.getElementById('recipeDetailModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. VIEW 2: ACTIVE BREW DAY, TIMERS, MEASUREMENTS & FERMENTATION LOG
+    // =========================================================================
+    function buildBrewStepsForRecipe(recipe) {
+      const steps = [];
+      // Mash or Steep steps
+      (recipe.mashSteps || []).forEach(ms => {
+        steps.push({
+          phase: recipe.method === 'Extract' ? 'Steep' : 'Mash',
+          title: ms.name,
+          detail: `Hold at ${formatTemp(ms.tempF)} for ${ms.durationMin} min`,
+          durationSec: Math.max(1, Number(ms.durationMin) || 30) * 60
+        });
+      });
+
+      // Boil & Hop Additions Timeline
+      const boilMin = Number(recipe.boilTimeMin) || 60;
+      const boilHops = (recipe.hops || [])
+        .filter(h => h.use === 'Boil' || h.use === 'Flameout' || h.use === 'Whirlpool')
+        .sort((a, b) => (Number(b.timeMin) || 0) - (Number(a.timeMin) || 0));
+
+      // Group hops by timeMin
+      const timePoints = Array.from(new Set([boilMin, ...boilHops.map(h => Number(h.timeMin) || 0), 0])).sort((a, b) => b - a);
+
+      for (let i = 0; i < timePoints.length - 1; i++) {
+        const tStart = timePoints[i];
+        const tNext = timePoints[i + 1];
+        const diffMin = tStart - tNext;
+        const hopsAtStart = boilHops.filter(h => (Number(h.timeMin) || 0) === tStart && h.use === 'Boil');
+        const hopText = hopsAtStart.length
+          ? 'Add ' + hopsAtStart.map(h => `${formatWeightOz(h.amountOz)} ${h.name}`).join(' + ')
+          : (tStart === boilMin ? 'Bring wort to rolling boil' : 'Continue boil');
+
+        steps.push({
+          phase: 'Boil',
+          title: tStart === boilMin ? `Boil Start (${tStart}m left)` : `${tStart} min Addition`,
+          detail: `${hopText} — boil ${diffMin} min until ${tNext === 0 ? 'Flameout' : tNext + 'm mark'}`,
+          durationSec: Math.max(1, diffMin) * 60
+        });
+      }
+
+      const flameoutHops = boilHops.filter(h => (Number(h.timeMin) || 0) === 0 || h.use === 'Flameout' || h.use === 'Whirlpool');
+      steps.push({
+        phase: 'Chill & Pitch',
+        title: 'Flameout, Chill & Pitch Yeast',
+        detail: (flameoutHops.length ? 'Add ' + flameoutHops.map(h => `${formatWeightOz(h.amountOz)} ${h.name}`).join(' + ') + '. ' : '') +
+          `Chill to ${formatTemp(recipe.fermTempF)}, take OG, and pitch ${recipe.yeast || 'yeast'}.`,
+        durationSec: 15 * 60
+      });
+
+      return steps;
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerRunning = false;
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function renderBrewDayView() {
+      const sel = document.getElementById('activeBatchSelect');
+      const sortedBatches = [...state.batches].sort((a, b) => {
+        const rank = s => (s === 'Brewing' ? 0 : s === 'Fermenting' ? 1 : s === 'Conditioning' ? 2 : 3);
+        return rank(a.status) - rank(b.status) || b.brewDate.localeCompare(a.brewDate);
+      });
+
+      if (sortedBatches.length === 0) {
+        sel.innerHTML = '<option value="">No brew sessions yet</option>';
+        document.getElementById('brewDayContent').innerHTML = `
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
+            <p class="text-sm font-bold">No Brew Sessions Yet</p>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Pick a recipe and start your first brew session to use timers and log readings.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (!activeBatchId || !state.batches.some(b => b.id === activeBatchId)) {
+        activeBatchId = sortedBatches[0].id;
+      }
+
+      sel.innerHTML = sortedBatches.map(b => {
+        const rec = state.recipes.find(r => r.id === b.recipeId);
+        return `<option value="${b.id}" ${b.id === activeBatchId ? 'selected' : ''}>${escapeHtml(rec ? rec.name : 'Unknown Recipe')} — Batch #${b.batchNumber} (${b.status}, ${b.brewDate})</option>`;
+      }).join('');
+
+      const batch = state.batches.find(b => b.id === activeBatchId);
+      const recipe = state.recipes.find(r => r.id === batch.recipeId);
+      if (!batch || !recipe) return;
+
+      const steps = buildBrewStepsForRecipe(recipe);
+      if (timerStepIndex >= steps.length) timerStepIndex = 0;
+      if (!timerRunning && timerSecondsLeft <= 0) {
+        timerSecondsLeft = steps[timerStepIndex].durationSec;
+      }
+
+      const m = state.settings.metrics;
+      const abv = calcAbv(batch.actualOG, batch.actualFG);
+      const att = calcAttenuation(batch.actualOG, batch.actualFG);
+      const statuses = ['Brewing', 'Fermenting', 'Conditioning', 'Completed'];
+
+      document.getElementById('brewDayContent').innerHTML = `
+        <!-- Status Pipeline Card -->
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl border border-black/10 shrink-0" style="background:${srmToHex(recipe.srm)}"></div>
+              <div>
+                <h3 class="text-sm sm:text-base font-bold">${escapeHtml(recipe.name)} — Batch #${batch.batchNumber}</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400">Brewed ${batch.brewDate} • ${recipe.method} • Target OG ${formatGravity(recipe.targetOG)} / FG ${formatGravity(recipe.targetFG)}</p>
+              </div>
+            </div>
+            <button id="deleteCurrentBatchBtn" class="text-xs font-semibold text-rose-600 hover:underline">Delete Batch</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            ${statuses.map(st => `
+              <button data-set-status="${st}" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition ${
+                batch.status === st
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
+              }">${st}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Guided Brew Day Timer -->
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold flex items-center gap-2">
+                <i data-lucide="timer" class="w-4 h-4 text-amber-600"></i>
+                <span>Guided Brew Day Timer</span>
+              </h4>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Auto-built from ${escapeHtml(recipe.name)}'s mash & hop schedule</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="testAlarmBtn" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition">Test Chime</button>
+              <button id="toggleSoundBtn" class="p-2 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300" title="Toggle Alarm Sound">
+                <i data-lucide="${state.settings.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Countdown Display -->
+          <div class="bg-stone-900 text-white rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${timerRunning ? 'timer-active-ring' : ''}">
+            <div class="space-y-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">${escapeHtml(steps[timerStepIndex].phase)} • Step ${timerStepIndex + 1} of ${steps.length}</span>
+              <p class="text-base sm:text-lg font-extrabold">${escapeHtml(steps[timerStepIndex].title)}</p>
+              <p class="text-xs text-stone-300">${escapeHtml(steps[timerStepIndex].detail)}</p>
+            </div>
+            <div class="flex flex-col items-start sm:items-end gap-2.5 shrink-0">
+              <div id="timerClockDisplay" class="text-4xl font-extrabold font-mono tracking-tight text-amber-400">${formatClock(timerSecondsLeft)}</div>
+              <div class="flex items-center gap-2">
+                <button id="timerToggleBtn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition">${timerRunning ? 'Pause' : 'Start'}</button>
+                <button id="timerPlusOneBtn" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold transition">+1m</button>
+                <button id="timerResetBtn" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold transition">Reset</button>
+                <button id="timerNextStepBtn" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold transition">Next →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Timeline Checklist -->
+          <div class="space-y-1.5">
+            ${steps.map((st, idx) => {
+              const done = (batch.completedSteps || []).includes(idx);
+              const isCurrent = idx === timerStepIndex;
+              return `
+                <div class="flex items-center gap-3 p-2.5 rounded-xl border transition ${
+                  isCurrent ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/30' : 'border-stone-200 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40'
+                }">
+                  <input type="checkbox" data-step-check="${idx}" ${done ? 'checked' : ''} class="w-4 h-4 accent-amber-600 rounded cursor-pointer shrink-0" />
+                  <button data-select-step="${idx}" class="flex-1 text-left min-w-0">
+                    <p class="text-xs font-bold ${done ? 'line-through text-stone-400' : ''}">${escapeHtml(st.phase)}: ${escapeHtml(st.title)}</p>
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate">${escapeHtml(st.detail)}</p>
+                  </button>
+                  <span class="text-xs font-mono font-semibold text-stone-500 dark:text-stone-400 shrink-0">${Math.round(st.durationSec / 60)}m</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Brew Day Measured Values -->
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold">Measured Batch Values</h4>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Log your actual brew readings (customize visible fields in Settings)</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">ABV: ${abv ? abv.toFixed(2) + '%' : '—'}</span>
+              ${m.attenuation ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">Atten: ${att ? att.toFixed(1) + '%' : '—'}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-stone-500 mb-1">Actual OG (SG)</label>
+              <input data-batch-field="actualOG" type="number" step="0.001" value="${batch.actualOG ?? ''}" placeholder="${recipe.targetOG}" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-stone-500 mb-1">Actual FG (SG)</label>
+              <input data-batch-field="actualFG" type="number" step="0.001" value="${batch.actualFG ?? ''}" placeholder="${recipe.targetFG}" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-stone-500 mb-1">Fermenter Vol (gal)</label>
+              <input data-batch-field="fermenterVolGal" type="number" step="0.1" value="${batch.fermenterVolGal ?? ''}" placeholder="${recipe.batchSizeGal}" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+            </div>
+            ${m.preBoil ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Pre-Boil Gravity</label>
+                <input data-batch-field="preBoilGravity" type="number" step="0.001" value="${batch.preBoilGravity ?? ''}" placeholder="1.046" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Pre-Boil Vol (gal)</label>
+                <input data-batch-field="preBoilVolGal" type="number" step="0.1" value="${batch.preBoilVolGal ?? ''}" placeholder="6.5" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+            ` : ''}
+            ${m.mashTempEff ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Mash Temp (°F)</label>
+                <input data-batch-field="actualMashTempF" type="number" step="0.5" value="${batch.actualMashTempF ?? ''}" placeholder="152" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Mash Efficiency (%)</label>
+                <input data-batch-field="mashEfficiencyPct" type="number" step="0.5" value="${batch.mashEfficiencyPct ?? ''}" placeholder="72" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+            ` : ''}
+            ${m.mashPh ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Mash pH</label>
+                <input data-batch-field="actualMashPh" type="number" step="0.01" value="${batch.actualMashPh ?? ''}" placeholder="5.35" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+            ` : ''}
+            ${m.brewhouseEff ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Brewhouse Eff (%)</label>
+                <input data-batch-field="brewhouseEfficiencyPct" type="number" step="0.5" value="${batch.brewhouseEfficiencyPct ?? ''}" placeholder="68" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+            ` : ''}
+            ${m.carbonation ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Carb Target (CO₂ Vols)</label>
+                <input data-batch-field="carbonationVols" type="number" step="0.1" value="${batch.carbonationVols ?? ''}" placeholder="2.5" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Priming Sugar (oz)</label>
+                <input data-batch-field="primingSugarOz" type="number" step="0.1" value="${batch.primingSugarOz ?? ''}" placeholder="4.2" class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-sm" />
+              </div>
+            ` : ''}
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-stone-500 mb-1">Brew Day Notes</label>
+            <textarea data-batch-text="brewNotes" rows="2" placeholder="Observations, boil-over, yeast pitch details..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-xs sm:text-sm">${escapeHtml(batch.brewNotes || '')}</textarea>
+          </div>
+        </div>
+
+        <!-- Fermentation Gravity & Temp Log -->
+        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold">Fermentation Log & Curve</h4>
+              <p class="text-xs text-stone-500 dark:text-stone-400">Record gravity checks over time to track progress</p>
+            </div>
+            ${m.hydrometerCsv ? `
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 text-xs font-semibold cursor-pointer">
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <span>Import Hydrometer CSV</span>
+                <input id="hydrometerCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+              </label>
+            ` : ''}
+          </div>
+
+          <div class="relative h-56">
+            <canvas id="chartActiveFerm"></canvas>
+          </div>
+
+          <!-- Quick Add Reading Row -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-stone-50 dark:bg-stone-800/50 p-3 rounded-xl">
+            <input id="logDayInput" type="number" min="0" value="${(batch.fermentationLogs || []).length ? Math.max(...batch.fermentationLogs.map(l => l.day)) + 1 : 0}" placeholder="Day" class="rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 px-2.5 py-2 text-xs" />
+            <input id="logGravInput" type="number" step="0.001" placeholder="SG (e.g. 1.015)" class="rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 px-2.5 py-2 text-xs" />
+            ${m.fermTemp ? `<input id="logTempInput" type="number" step="0.5" value="${recipe.fermTempF || 66}" placeholder="Temp °F" class="rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 px-2.5 py-2 text-xs" />` : '<input id="logTempInput" type="hidden" value="" />'}
+            <input id="logNoteInput" type="text" placeholder="Note (e.g. Dry hop)" class="rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 px-2.5 py-2 text-xs" />
+            <button id="addFermLogBtn" class="col-span-2 sm:col-span-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs py-2 px-3 rounded-lg transition">+ Log Reading</button>
+          </div>
+
+          <!-- Readings List -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-stone-200 dark:border-stone-800 text-stone-500">
+                  <th class="py-2 pr-3">Day</th>
+                  <th class="py-2 pr-3">Gravity</th>
+                  ${m.fermTemp ? '<th class="py-2 pr-3">Temp</th>' : ''}
+                  <th class="py-2 pr-3">Note</th>
+                  <th class="py-2 text-right">Remove</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(batch.fermentationLogs || []).map((l, idx) => `
+                  <tr class="border-b border-stone-100 dark:border-stone-800/60">
+                    <td class="py-2 pr-3 font-semibold">Day ${l.day}</td>
+                    <td class="py-2 pr-3 font-mono font-bold">${formatGravity(l.gravity)}</td>
+                    ${m.fermTemp ? `<td class="py-2 pr-3">${formatTemp(l.tempF)}</td>` : ''}
+                    <td class="py-2 pr-3 text-stone-600 dark:text-stone-300">${escapeHtml(l.note || '—')}</td>
+                    <td class="py-2 text-right">
+                      <button data-remove-log="${idx}" class="text-rose-500 hover:underline text-[11px]">Delete</button>
+                    </td>
+                  </tr>
+                `).join('') || '<tr><td colspan="5" class="py-3 text-center text-stone-400">No readings logged yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        ${m.tasting ? `
+          <!-- Tasting Scorecard -->
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold">Tasting Scorecard & Next-Batch Notes</h4>
+              <span class="text-sm font-extrabold text-amber-600 dark:text-amber-400">★ ${batch.tasting?.overall ? Number(batch.tasting.overall).toFixed(1) : '—'} / 5</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              ${['aroma', 'appearance', 'flavor', 'mouthfeel', 'overall'].map(k => `
+                <div>
+                  <label class="block text-[11px] font-semibold capitalize text-stone-500 mb-1">${k}: <strong class="text-stone-800 dark:text-stone-200">${batch.tasting?.[k] || 0}</strong></label>
+                  <input data-tasting-field="${k}" type="range" min="0" max="5" step="0.5" value="${batch.tasting?.[k] || 0}" class="w-full accent-amber-600" />
+                </div>
+              `).join('')}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">Tasting Notes</label>
+                <input data-tasting-text="notes" type="text" value="${escapeHtml(batch.tasting?.notes || '')}" placeholder="Aroma, bitterness, clarity, head retention..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-stone-500 mb-1">What to Change Next Batch</label>
+                <input data-tasting-text="nextTimeChanges" type="text" value="${escapeHtml(batch.tasting?.nextTimeChanges || '')}" placeholder="Adjust mash temp, hop timing, or yeast..." class="w-full rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-3 py-2 text-xs" />
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      `;
+
+      // Bind Status Buttons
+      document.querySelectorAll('[data-set-status]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          batch.status = btn.dataset.setStatus;
+          saveState();
+          updateActiveBadges();
+          renderBrewDayView();
+          showToast(`Batch #${batch.batchNumber} marked ${batch.status}`, 'success');
+        });
+      });
+
+      // Delete Batch
+      document.getElementById('deleteCurrentBatchBtn').addEventListener('click', () => {
+        showConfirm('Delete Brew Session?', `Delete ${recipe.name} Batch #${batch.batchNumber}? This cannot be undone.`, () => {
+          state.batches = state.batches.filter(b => b.id !== batch.id);
+          activeBatchId = null;
+          stopTimer();
+          saveState();
+          updateActiveBadges();
+          renderBrewDayView();
+          showToast('Brew session deleted');
+        });
+      });
+
+      // Timer Controls
+      document.getElementById('testAlarmBtn').addEventListener('click', () => {
+        playAlarmChime();
+        showToast('Timer chime played');
+      });
+      document.getElementById('toggleSoundBtn').addEventListener('click', () => {
+        state.settings.soundEnabled = !state.settings.soundEnabled;
+        saveState();
+        renderBrewDayView();
+      });
+      document.getElementById('timerToggleBtn').addEventListener('click', () => {
+        if (timerRunning) {
+          stopTimer();
+          renderBrewDayView();
+        } else {
+          timerRunning = true;
+          renderBrewDayView();
+          timerInterval = setInterval(() => {
+            timerSecondsLeft -= 1;
+            const clockEl = document.getElementById('timerClockDisplay');
+            if (clockEl) clockEl.textContent = formatClock(timerSecondsLeft);
+            if (timerSecondsLeft <= 0) {
+              stopTimer();
+              playAlarmChime();
+              showToast(`Step complete: ${steps[timerStepIndex].title}!`, 'success');
+              if (!batch.completedSteps) batch.completedSteps = [];
+              if (!batch.completedSteps.includes(timerStepIndex)) batch.completedSteps.push(timerStepIndex);
+              saveState();
+              renderBrewDayView();
+            }
+          }, 1000);
+        }
+      });
+      document.getElementById('timerPlusOneBtn').addEventListener('click', () => {
+        timerSecondsLeft += 60;
+        const clockEl = document.getElementById('timerClockDisplay');
+        if (clockEl) clockEl.textContent = formatClock(timerSecondsLeft);
+      });
+      document.getElementById('timerResetBtn').addEventListener('click', () => {
+        stopTimer();
+        timerSecondsLeft = steps[timerStepIndex].durationSec;
+        renderBrewDayView();
+      });
+      document.getElementById('timerNextStepBtn').addEventListener('click', () => {
+        stopTimer();
+        timerStepIndex = (timerStepIndex + 1) % steps.length;
+        timerSecondsLeft = steps[timerStepIndex].durationSec;
+        renderBrewDayView();
+      });
+
+      document.querySelectorAll('[data-select-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopTimer();
+          timerStepIndex = Number(btn.dataset.selectStep);
+          timerSecondsLeft = steps[timerStepIndex].durationSec;
+          renderBrewDayView();
+        });
+      });
+
+      document.querySelectorAll('[data-step-check]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const idx = Number(chk.dataset.stepCheck);
+          batch.completedSteps = batch.completedSteps || [];
+          if (chk.checked && !batch.completedSteps.includes(idx)) batch.completedSteps.push(idx);
+          if (!chk.checked) batch.completedSteps = batch.completedSteps.filter(x => x !== idx);
+          saveState();
+          renderBrewDayView();
+        });
+      });
+
+      // Measured Fields Binding
+      document.querySelectorAll('[data-batch-field]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const field = inp.dataset.batchField;
+          const val = inp.value === '' ? null : parseFloat(inp.value);
+          batch[field] = Number.isFinite(val) ? val : null;
+          saveState();
+          renderBrewDayView();
+        });
+      });
+      document.querySelectorAll('[data-batch-text]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          batch[inp.dataset.batchText] = inp.value;
+          saveState();
+        });
+      });
+
+      // Fermentation Log Add / Delete
+      document.getElementById('addFermLogBtn').addEventListener('click', () => {
+        const day = parseInt(document.getElementById('logDayInput').value, 10);
+        const grav = parseFloat(document.getElementById('logGravInput').value);
+        const tempVal = parseFloat(document.getElementById('logTempInput').value);
+        const note = document.getElementById('logNoteInput').value.trim();
+        if (!Number.isFinite(grav) || grav < 0.99 || grav > 1.2) {
+          showToast('Enter a valid gravity (e.g. 1.018)', 'error');
+          return;
+        }
+        batch.fermentationLogs = batch.fermentationLogs || [];
+        batch.fermentationLogs.push({
+          day: Number.isFinite(day) ? day : batch.fermentationLogs.length,
+          date: new Date().toISOString().slice(0, 10),
+          gravity: grav,
+          tempF: Number.isFinite(tempVal) ? tempVal : null,
+          note
+        });
+        batch.fermentationLogs.sort((a, b) => a.day - b.day);
+        batch.actualFG = batch.fermentationLogs[batch.fermentationLogs.length - 1].gravity;
+        if (!batch.actualOG && batch.fermentationLogs.length === 1) batch.actualOG = grav;
+        saveState();
+        renderBrewDayView();
+        showToast('Fermentation reading logged', 'success');
+      });
+
+      document.querySelectorAll('[data-remove-log]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removeLog);
+          batch.fermentationLogs.splice(idx, 1);
+          saveState();
+          renderBrewDayView();
+        });
+      });
+
+      // Hydrometer CSV Import (Tilt / RAPT Pill / iSpindel)
+      const hydroInput = document.getElementById('hydrometerCsvInput');
+      if (hydroInput) {
+        hydroInput.addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const lines = String(reader.result || '').split(/\r?\n/).filter(l => l.trim());
+            let imported = 0;
+            lines.slice(1).forEach((line, i) => {
+              const cols = line.split(',');
+              const grav = cols.map(c => parseFloat(c)).find(n => n >= 0.995 && n <= 1.15);
+              const temp = cols.map(c => parseFloat(c)).find(n => n >= 32 && n <= 95);
+              if (grav) {
+                batch.fermentationLogs.push({
+                  day: i,
+                  date: new Date().toISOString().slice(0, 10),
+                  gravity: grav,
+                  tempF: temp || null,
+                  note: 'Hydrometer CSV'
+                });
+                imported++;
+              }
+            });
+            if (imported > 0) {
+              batch.actualFG = batch.fermentationLogs[batch.fermentationLogs.length - 1].gravity;
+              saveState();
+              renderBrewDayView();
+              showToast(`Imported ${imported} hydrometer readings`, 'success');
+            } else {
+              showToast('Could not find valid SG values in CSV', 'error');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      // Tasting Binding
+      document.querySelectorAll('[data-tasting-field]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          batch.tasting = batch.tasting || {};
+          batch.tasting[inp.dataset.tastingField] = parseFloat(inp.value);
+          saveState();
+          renderBrewDayView();
+        });
+      });
+      document.querySelectorAll('[data-tasting-text]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          batch.tasting = batch.tasting || {};
+          batch.tasting[inp.dataset.tastingText] = inp.value;
+          saveState();
+        });
+      });
+
+      renderActiveFermChart(batch);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderActiveFermChart(batch) {
+      if (chartInstances.activeFerm) chartInstances.activeFerm.destroy();
+      const canvas = document.getElementById('chartActiveFerm');
+      if (!canvas) return;
+      const logs = batch.fermentationLogs || [];
+      const labels = logs.map(l => `Day ${l.day}`);
+      const gravData = logs.map(l => state.settings.gravityUnit === 'Plato' ? Number(sgToPlato(l.gravity)?.toFixed(1)) : l.gravity);
+      const datasets = [{
+        label: state.settings.gravityUnit === 'Plato' ? 'Gravity (°P)' : 'Gravity (SG)',
+        data: gravData,
+        borderColor: '#d97706',
+        backgroundColor: 'rgba(217, 119, 6, 0.14)',
+        fill: true,
+        tension: 0.3,
+        yAxisID: 'y'
+      }];
+
+      const scales = {
+        y: {
+          position: 'left',
+          title: { display: true, text: state.settings.gravityUnit === 'Plato' ? '°P' : 'SG' }
+        }
+      };
+
+      if (state.settings.metrics.fermTemp && logs.some(l => l.tempF != null)) {
+        datasets.push({
+          label: state.settings.units === 'Metric' ? 'Temp (°C)' : 'Temp (°F)',
+          data: logs.map(l => l.tempF == null ? null : (state.settings.units === 'Metric' ? Number((((l.tempF - 32) * 5) / 9).toFixed(1)) : l.tempF)),
+          borderColor: '#0284c7',
+          borderDash: [5, 4],
+          tension: 0.25,
+          yAxisID: 'y1'
+        });
+        scales.y1 = {
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: state.settings.units === 'Metric' ? '°C' : '°F' }
+        };
+      }
+
+      chartInstances.activeFerm = new Chart(canvas, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. VIEW 3: COMPARE BATCHES & GRAPHS
+    // =========================================================================
+    function renderCompareView() {
+      const recSel = document.getElementById('compareRecipeSelect');
+      const options = [
+        `<option value="__ALL__" ${compareRecipeId === '__ALL__' ? 'selected' : ''}>All Recipes (Cross-Recipe)</option>`,
+        ...state.recipes.map(r => {
+          const count = state.batches.filter(b => b.recipeId === r.id).length;
+          return `<option value="${r.id}" ${compareRecipeId === r.id ? 'selected' : ''}>${escapeHtml(r.name)} (${count} batches)</option>`;
+        })
+      ];
+      recSel.innerHTML = options.join('');
+
+      if (compareRecipeId !== '__ALL__' && !state.recipes.some(r => r.id === compareRecipeId)) {
+        compareRecipeId = state.recipes[0]?.id || '__ALL__';
+      }
+
+      const availableBatches = state.batches
+        .filter(b => compareRecipeId === '__ALL__' || b.recipeId === compareRecipeId)
+        .sort((a, b) => a.brewDate.localeCompare(b.brewDate));
+
+      // Keep valid selection or auto-select all for this recipe
+      const validIds = new Set(availableBatches.map(b => b.id));
+      selectedCompareBatchIds = new Set([...selectedCompareBatchIds].filter(id => validIds.has(id)));
+      if (selectedCompareBatchIds.size === 0 && availableBatches.length > 0) {
+        availableBatches.forEach(b => selectedCompareBatchIds.add(b.id));
+      }
+
+      const chkWrap = document.getElementById('compareBatchCheckboxes');
+      if (availableBatches.length === 0) {
+        chkWrap.innerHTML = '<p class="text-xs text-stone-400">No batches logged for this selection yet.</p>';
+      } else {
+        chkWrap.innerHTML = availableBatches.map(b => {
+          const r = state.recipes.find(x => x.id === b.recipeId);
+          const checked = selectedCompareBatchIds.has(b.id);
+          const label = compareRecipeId === '__ALL__' ? `${r?.name?.slice(0, 18) || 'Beer'} #${b.batchNumber}` : `Batch #${b.batchNumber} (${b.brewDate})`;
+          return `
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${
+              checked ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-900 dark:text-amber-200' : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300'
+            }">
+              <input type="checkbox" data-compare-chk="${b.id}" ${checked ? 'checked' : ''} class="accent-amber-600 rounded" />
+              <span>${escapeHtml(label)}</span>
+            </label>
+          `;
+        }).join('');
+
+        chkWrap.querySelectorAll('[data-compare-chk]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            if (inp.checked) selectedCompareBatchIds.add(inp.dataset.compareChk);
+            else selectedCompareBatchIds.delete(inp.dataset.compareChk);
+            renderCompareChartsAndTable(availableBatches.filter(b => selectedCompareBatchIds.has(b.id)));
+          });
+        });
+      }
+
+      document.getElementById('gravityUnitBadge').textContent = state.settings.gravityUnit === 'Plato' ? '°Plato' : 'SG';
+      renderCompareChartsAndTable(availableBatches.filter(b => selectedCompareBatchIds.has(b.id)));
+    }
+
+    function renderCompareChartsAndTable(batches) {
+      const palette = ['#d97706', '#059669', '#2563eb', '#dc2626', '#7c3aed', '#0891b2'];
+      const targetRecipe = compareRecipeId !== '__ALL__' ? state.recipes.find(r => r.id === compareRecipeId) : null;
+      const m = state.settings.metrics;
+
+      // 1. Fermentation Gravity Curve Overlay
+      if (chartInstances.gravityCurve) chartInstances.gravityCurve.destroy();
+      const allDays = Array.from(new Set(batches.flatMap(b => (b.fermentationLogs || []).map(l => l.day)))).sort((a, b) => a - b);
+      const curveDatasets = batches.map((b, i) => {
+        const rec = state.recipes.find(r => r.id === b.recipeId);
+        const label = compareRecipeId === '__ALL__' ? `${rec?.name?.slice(0, 14)} #${b.batchNumber}` : `Batch #${b.batchNumber} (${b.brewDate.slice(5)})`;
+        const byDay = {};
+        (b.fermentationLogs || []).forEach(l => {
+          byDay[l.day] = state.settings.gravityUnit === 'Plato' ? Number(sgToPlato(l.gravity)?.toFixed(1)) : l.gravity;
+        });
+        return {
+          label,
+          data: allDays.map(d => byDay[d] ?? null),
+          borderColor: palette[i % palette.length],
+          backgroundColor: palette[i % palette.length],
+          spanGaps: true,
+          tension: 0.3,
+          borderWidth: 2.5
+        };
+      });
+
+      chartInstances.gravityCurve = new Chart(document.getElementById('chartGravityCurve'), {
+        type: 'line',
+        data: { labels: allDays.map(d => `Day ${d}`), datasets: curveDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      // 2. Target vs Actual ABV & Attenuation
+      if (chartInstances.abvCompare) chartInstances.abvCompare.destroy();
+      const barLabels = [];
+      const abvVals = [];
+      const attVals = [];
+
+      if (targetRecipe) {
+        barLabels.push('Recipe Target');
+        const tAbv = calcAbv(targetRecipe.targetOG, targetRecipe.targetFG);
+        const tAtt = calcAttenuation(targetRecipe.targetOG, targetRecipe.targetFG);
+        abvVals.push(tAbv ? Number(tAbv.toFixed(2)) : 0);
+        attVals.push(tAtt ? Number(tAtt.toFixed(1)) : 0);
+      }
+      batches.forEach(b => {
+        const rec = state.recipes.find(r => r.id === b.recipeId);
+        barLabels.push(compareRecipeId === '__ALL__' ? `${rec?.name?.slice(0, 12)} #${b.batchNumber}` : `Batch #${b.batchNumber}`);
+        const abv = calcAbv(b.actualOG, b.actualFG);
+        const att = calcAttenuation(b.actualOG, b.actualFG);
+        abvVals.push(abv ? Number(abv.toFixed(2)) : 0);
+        attVals.push(att ? Number(att.toFixed(1)) : 0);
+      });
+
+      const abvDatasets = [{
+        label: 'ABV (%)',
+        data: abvVals,
+        backgroundColor: '#d97706',
+        borderRadius: 6,
+        yAxisID: 'y'
+      }];
+      const abvScales = { y: { beginAtZero: true, title: { display: true, text: 'ABV %' } } };
+      if (m.attenuation) {
+        abvDatasets.push({
+          label: 'Attenuation (%)',
+          data: attVals,
+          backgroundColor: '#059669',
+          borderRadius: 6,
+          yAxisID: 'y1'
+        });
+        abvScales.y1 = { position: 'right', beginAtZero: true, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Atten %' } };
+      }
+
+      chartInstances.abvCompare = new Chart(document.getElementById('chartAbvCompare'), {
+        type: 'bar',
+        data: { labels: barLabels, datasets: abvDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: abvScales
+        }
+      });
+
+      // 3. Efficiency & Tasting Trend
+      const effCard = document.getElementById('efficiencyChartCard');
+      const showEffChart = m.mashTempEff || m.tasting;
+      effCard.classList.toggle('hidden', !showEffChart);
+      if (chartInstances.effTasting) chartInstances.effTasting.destroy();
+      if (showEffChart) {
+        const effLabels = batches.map(b => {
+          const rec = state.recipes.find(r => r.id === b.recipeId);
+          return compareRecipeId === '__ALL__' ? `${rec?.name?.slice(0, 12)} #${b.batchNumber}` : `Batch #${b.batchNumber} (${b.brewDate.slice(5)})`;
+        });
+        const effDatasets = [];
+        const effScales = {};
+        if (m.mashTempEff) {
+          effDatasets.push({
+            type: 'bar',
+            label: 'Mash Efficiency (%)',
+            data: batches.map(b => b.mashEfficiencyPct || 0),
+            backgroundColor: 'rgba(37, 99, 235, 0.7)',
+            borderRadius: 6,
+            yAxisID: 'y'
+          });
+          effScales.y = { beginAtZero: true, max: 100, title: { display: true, text: 'Efficiency %' } };
+        }
+        if (m.tasting) {
+          effDatasets.push({
+            type: 'line',
+            label: 'Overall Tasting Score (0–5)',
+            data: batches.map(b => b.tasting?.overall || null),
+            borderColor: '#d97706',
+            backgroundColor: '#d97706',
+            borderWidth: 3,
+            tension: 0.25,
+            yAxisID: m.mashTempEff ? 'y1' : 'y'
+          });
+          effScales[m.mashTempEff ? 'y1' : 'y'] = {
+            position: m.mashTempEff ? 'right' : 'left',
+            beginAtZero: true,
+            max: 5,
+            grid: { drawOnChartArea: !m.mashTempEff },
+            title: { display: true, text: 'Rating (★)' }
+          };
+        }
+
+        chartInstances.effTasting = new Chart(document.getElementById('chartEffTasting'), {
+          data: { labels: effLabels, datasets: effDatasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: effScales
+          }
+        });
+      }
+
+      // 4. Comparison Table
+      document.getElementById('compareTableCount').textContent = `${batches.length} batch${batches.length === 1 ? '' : 'es'}`;
+      const tbl = document.getElementById('compareTable');
+      const cols = [
+        { label: 'Batch', val: b => { const r = state.recipes.find(x => x.id === b.recipeId); return `<strong>#${b.batchNumber}</strong> ${compareRecipeId === '__ALL__' ? escapeHtml(r?.name || '') : ''}<div class="text-[11px] text-stone-400">${b.brewDate}</div>`; } },
+        { label: 'OG', val: b => `<span class="font-mono font-semibold">${formatGravity(b.actualOG)}</span>` },
+        { label: 'FG', val: b => `<span class="font-mono font-semibold">${formatGravity(b.actualFG)}</span>` },
+        { label: 'ABV', val: b => { const a = calcAbv(b.actualOG, b.actualFG); return a ? `<strong>${a.toFixed(1)}%</strong>` : '—'; } }
+      ];
+      if (m.attenuation) cols.push({ label: 'Atten', val: b => { const a = calcAttenuation(b.actualOG, b.actualFG); return a ? `${a.toFixed(0)}%` : '—'; } });
+      if (m.mashTempEff) {
+        cols.push({ label: 'Mash Temp', val: b => formatTemp(b.actualMashTempF) });
+        cols.push({ label: 'Mash Eff', val: b => b.mashEfficiencyPct ? `${b.mashEfficiencyPct}%` : '—' });
+      }
+      if (m.mashPh) cols.push({ label: 'pH', val: b => b.actualMashPh ? Number(b.actualMashPh).toFixed(2) : '—' });
+      if (m.tasting) cols.push({ label: 'Rating', val: b => b.tasting?.overall ? `<span class="font-bold text-amber-600 dark:text-amber-400">★ ${b.tasting.overall}</span>` : '—' });
+
+      tbl.innerHTML = `
+        <thead class="bg-stone-50 dark:bg-stone-800/70 text-stone-500 dark:text-stone-400 text-[11px] uppercase">
+          <tr>${cols.map(c => `<th class="px-4 py-2.5 font-semibold">${c.label}</th>`).join('')}</tr>
+        </thead>
+        <tbody class="divide-y divide-stone-100 dark:divide-stone-800">
+          ${targetRecipe ? `
+            <tr class="bg-amber-50/50 dark:bg-amber-950/20 font-medium">
+              <td class="px-4 py-2.5 font-bold text-amber-800 dark:text-amber-300">Recipe Target</td>
+              <td class="px-4 py-2.5 font-mono">${formatGravity(targetRecipe.targetOG)}</td>
+              <td class="px-4 py-2.5 font-mono">${formatGravity(targetRecipe.targetFG)}</td>
+              <td class="px-4 py-2.5">${calcAbv(targetRecipe.targetOG, targetRecipe.targetFG)?.toFixed(1) || '—'}%</td>
+              ${m.attenuation ? `<td class="px-4 py-2.5">${calcAttenuation(targetRecipe.targetOG, targetRecipe.targetFG)?.toFixed(0) || '—'}%</td>` : ''}
+              ${m.mashTempEff ? `<td class="px-4 py-2.5">${targetRecipe.mashSteps?.[0] ? formatTemp(targetRecipe.mashSteps[0].tempF) : '—'}</td><td class="px-4 py-2.5">72%</td>` : ''}
+              ${m.mashPh ? '<td class="px-4 py-2.5">5.30</td>' : ''}
+              ${m.tasting ? '<td class="px-4 py-2.5">—</td>' : ''}
+            </tr>
+          ` : ''}
+          ${batches.map(b => `
+            <tr class="hover:bg-stone-50 dark:hover:bg-stone-800/40">
+              ${cols.map(c => `<td class="px-4 py-2.5">${c.val(b)}</td>`).join('')}
+            </tr>
+          `).join('') || `<tr><td colspan="${cols.length}" class="px-4 py-6 text-center text-stone-400">Select at least one batch above to compare.</td></tr>`}
+        </tbody>
+      `;
+    }
+
+    // =========================================================================
+    // 8. VIEW 4: SETTINGS & BACKUP
+    // =========================================================================
+    function renderSettingsView() {
+      document.getElementById('settingUnits').value = state.settings.units;
+      document.getElementById('settingGravityUnit').value = state.settings.gravityUnit;
+      document.getElementById('settingDarkMode').checked = !!state.settings.darkMode;
+
+      const grid = document.getElementById('metricTogglesGrid');
+      grid.innerHTML = METRIC_DEFINITIONS.map(def => `
+        <label class="flex items-start gap-3 p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 cursor-pointer hover:border-amber-400 transition">
+          <input type="checkbox" data-metric-toggle="${def.key}" ${state.settings.metrics[def.key] ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-amber-600 rounded shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs sm:text-sm font-bold">${escapeHtml(def.label)}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300">${def.group}</span>
+            </div>
+            <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">${escapeHtml(def.desc)}</p>
+          </div>
+        </label>
+      `).join('');
+
+      grid.querySelectorAll('[data-metric-toggle]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          state.settings.metrics[chk.dataset.metricToggle] = chk.checked;
+          saveState();
+          showToast('Metric preference saved');
+        });
+      });
+    }
+
+    // =========================================================================
+    // 9. ADD / IMPORT / OCR RECIPE MODAL & PARSERS
+    // =========================================================================
+    function openAddRecipeModal(initialTab = 'manual') {
+      document.getElementById('addRecipeModal').classList.remove('hidden');
+      switchAddTab(initialTab);
+      if (document.getElementById('formFermentablesList').children.length === 0) {
+        addFermentableRow('2-Row Pale Malt', 10, 'Grain');
+      }
+      if (document.getElementById('formHopsList').children.length === 0) {
+        addHopRow('Cascade', 1.0, 60, 'Boil');
+      }
+      updateFormAbvPreview();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function switchAddTab(tabName) {
+      document.querySelectorAll('.add-tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`addTab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.add-tab-btn').forEach(b => {
+        const active = b.dataset.addtab === tabName;
+        b.className = `add-tab-btn pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-1.5 ${
+          active ? 'border-amber-600 text-amber-700 dark:text-amber-400' : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+        }`;
+      });
+    }
+
+    function addFermentableRow(name = '', amountLb = '', type = 'Grain') {
+      const wrap = document.getElementById('formFermentablesList');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Malt or Extract name" value="${escapeHtml(name)}" class="ferm-name col-span-6 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-xs" />
+        <input type="number" step="0.05" placeholder="lb" value="${amountLb}" class="ferm-amt col-span-2 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-xs" />
+        <select class="ferm-type col-span-3 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-xs">
+          <option ${type === 'Grain' ? 'selected' : ''}>Grain</option>
+          <option ${type === 'Extract' ? 'selected' : ''}>Extract</option>
+          <option ${type === 'Steep' ? 'selected' : ''}>Steep</option>
+          <option ${type === 'Sugar' ? 'selected' : ''}>Sugar</option>
+        </select>
+        <button type="button" class="remove-row-btn col-span-1 text-rose-500 font-bold text-sm text-center">×</button>
+      `;
+      row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
+      wrap.appendChild(row);
+    }
+
+    function addHopRow(name = '', amountOz = '', timeMin = 60, use = 'Boil') {
+      const wrap = document.getElementById('formHopsList');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Hop variety" value="${escapeHtml(name)}" class="hop-name col-span-4 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-xs" />
+        <input type="number" step="0.1" placeholder="oz" value="${amountOz}" class="hop-amt col-span-2 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-xs" />
+        <input type="number" placeholder="min" value="${timeMin}" class="hop-time col-span-2 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-xs" />
+        <select class="hop-use col-span-3 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-xs">
+          <option ${use === 'Boil' ? 'selected' : ''}>Boil</option>
+          <option ${use === 'Flameout' ? 'selected' : ''}>Flameout</option>
+          <option ${use === 'Whirlpool' ? 'selected' : ''}>Whirlpool</option>
+          <option ${use === 'Dry Hop' ? 'selected' : ''}>Dry Hop</option>
+        </select>
+        <button type="button" class="remove-row-btn col-span-1 text-rose-500 font-bold text-sm text-center">×</button>
+      `;
+      row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
+      wrap.appendChild(row);
+    }
+
+    function updateFormAbvPreview() {
+      const og = parseFloat(document.getElementById('formOG').value);
+      const fg = parseFloat(document.getElementById('formFG').value);
+      const abv = calcAbv(og, fg);
+      document.getElementById('formEstAbv').textContent = abv ? `${abv.toFixed(1)}%` : '—';
+    }
+
+    // Smart Free-Text / OCR Recipe Parser
+    function parseRecipeTextIntoForm(rawText, sourceLabel) {
+      const text = String(rawText || '').trim();
+      if (!text) {
+        showToast('Paste or scan recipe text first', 'error');
+        return;
+      }
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const firstLine = lines[0] || 'Imported Recipe';
+      const nameMatch = text.match(/(?:recipe|name|title)\s*[:\-]\s*(.+)/i);
+      const styleMatch = text.match(/style\s*[:\-]\s*(.+)/i);
+      const ogMatch = text.match(/(?:og|original gravity)\s*[:\-]?\s*(1\.\d{2,3})/i);
+      const fgMatch = text.match(/(?:fg|final gravity)\s*[:\-]?\s*(1\.\d{2,3})/i);
+      const ibuMatch = text.match(/ibu\s*[:\-]?\s*(\d{1,3})/i);
+      const srmMatch = text.match(/(?:srm|color)\s*[:\-]?\s*(\d{1,2})/i);
+      const batchMatch = text.match(/(?:batch\s*size|volume)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:gal|g)/i);
+      const boilMatch = text.match(/(?:boil\s*time|boil)\s*[:\-]?\s*(\d{2,3})\s*min/i);
+      const mashTempMatch = text.match(/(?:mash|steep)[^\n]*?(\d{3})\s*°?\s*f/i);
+      const mashTimeMatch = text.match(/(?:mash|steep)[^\n]*?(\d{2,3})\s*min/i);
+      const yeastMatch = text.match(/yeast\s*[:\-]\s*(.+)/i);
+
+      document.getElementById('formName').value = (nameMatch ? nameMatch[1] : firstLine).slice(0, 70);
+      document.getElementById('formStyle').value = styleMatch ? styleMatch[1].trim() : '';
+      document.getElementById('formMethod').value = /extract|lme|dme/i.test(text) ? (/partial\s*mash/i.test(text) ? 'Partial Mash' : 'Extract') : 'All-Grain';
+      if (batchMatch) document.getElementById('formBatchSize').value = batchMatch[1];
+      if (boilMatch) document.getElementById('formBoilTime').value = boilMatch[1];
+      if (ogMatch) document.getElementById('formOG').value = ogMatch[1];
+      if (fgMatch) document.getElementById('formFG').value = fgMatch[1];
+      if (ibuMatch) document.getElementById('formIBU').value = ibuMatch[1];
+      if (srmMatch) document.getElementById('formSrm').value = srmMatch[1];
+      if (mashTempMatch) document.getElementById('formMashTemp').value = mashTempMatch[1];
+      if (mashTimeMatch) document.getElementById('formMashTime').value = mashTimeMatch[1];
+      if (yeastMatch) document.getElementById('formYeast').value = yeastMatch[1].trim();
+      document.getElementById('formSource').value = sourceLabel;
+
+      // Extract fermentables (lines with lb/lbs/kg)
+      const fermList = document.getElementById('formFermentablesList');
+      fermList.innerHTML = '';
+      let fermFound = 0;
+      lines.forEach(line => {
+        const m = line.match(/^[-*•]?\s*(\d+(?:\.\d+)?)\s*(?:lb|lbs|pounds?)\s+(.+)/i);
+        if (m) {
+          const isExt = /lme|dme|extract/i.test(m[2]);
+          addFermentableRow(m[2].trim(), m[1], isExt ? 'Extract' : 'Grain');
+          fermFound++;
+        }
+      });
+      if (!fermFound) addFermentableRow('2-Row Pale Malt', 10, 'Grain');
+
+      // Extract hops (lines with oz + min/flameout/dry hop)
+      const hopsList = document.getElementById('formHopsList');
+      hopsList.innerHTML = '';
+      let hopFound = 0;
+      lines.forEach(line => {
+        const m = line.match(/^[-*•]?\s*(\d+(?:\.\d+)?)\s*(?:oz|ounces?)\s+([^@\-\(]+)(?:[@\-\(]\s*(\d+)\s*m|.*?(flameout|whirlpool|dry\s*hop))?/i);
+        if (m) {
+          let use = 'Boil';
+          let t = m[3] ? parseInt(m[3], 10) : 60;
+          if (/dry\s*hop/i.test(line)) { use = 'Dry Hop'; t = 0; }
+          else if (/whirlpool/i.test(line)) { use = 'Whirlpool'; t = 0; }
+          else if (/flameout|0\s*min/i.test(line)) { use = 'Flameout'; t = 0; }
+          addHopRow(m[2].trim(), m[1], t, use);
+          hopFound++;
+        }
+      });
+      if (!hopFound) addHopRow('Cascade', 1.0, 60, 'Boil');
+
+      updateFormAbvPreview();
+      switchAddTab('manual');
+      showToast('Parsed into form — review and tap Save Recipe!', 'success');
+    }
+
+    // BeerXML 1.0 & BeerJSON File Importer
+    function importRecipeFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '');
+        if (file.name.toLowerCase().endsWith('.xml') || content.trim().startsWith('<')) {
+          try {
+            const doc = new DOMParser().parseFromString(content, 'text/xml');
+            const rec = doc.querySelector('RECIPE');
+            if (!rec) throw new Error('No <RECIPE> tag found');
+            const txt = tag => rec.querySelector(tag)?.textContent?.trim() || '';
+            document.getElementById('formName').value = txt('NAME') || 'BeerXML Recipe';
+            document.getElementById('formStyle').value = rec.querySelector('STYLE > NAME')?.textContent?.trim() || '';
+            const rType = txt('TYPE');
+            document.getElementById('formMethod').value = /extract/i.test(rType) ? 'Extract' : /partial/i.test(rType) ? 'Partial Mash' : 'All-Grain';
+            const liters = parseFloat(txt('BATCH_SIZE'));
+            if (Number.isFinite(liters)) document.getElementById('formBatchSize').value = (liters / 3.78541).toFixed(2);
+            if (txt('BOIL_TIME')) document.getElementById('formBoilTime').value = Math.round(parseFloat(txt('BOIL_TIME')));
+            if (txt('OG')) document.getElementById('formOG').value = parseFloat(txt('OG')).toFixed(3);
+            if (txt('FG')) document.getElementById('formFG').value = parseFloat(txt('FG')).toFixed(3);
+            if (txt('IBU')) document.getElementById('formIBU').value = Math.round(parseFloat(txt('IBU')));
+            if (txt('EST_COLOR')) document.getElementById('formSrm').value = Math.round(parseFloat(txt('EST_COLOR')));
+            document.getElementById('formYeast').value = rec.querySelector('YEAST > NAME')?.textContent?.trim() || '';
+            document.getElementById('formNotes').value = txt('NOTES');
+            document.getElementById('formSource').value = `BeerXML (${file.name})`;
+
+            const fList = document.getElementById('formFermentablesList');
+            fList.innerHTML = '';
+            rec.querySelectorAll('FERMENTABLE').forEach(f => {
+              const nm = f.querySelector('NAME')?.textContent?.trim() || 'Malt';
+              const kg = parseFloat(f.querySelector('AMOUNT')?.textContent) || 0;
+              const tp = f.querySelector('TYPE')?.textContent?.trim() || 'Grain';
+              addFermentableRow(nm, (kg * 2.20462).toFixed(2), /extract/i.test(tp) ? 'Extract' : 'Grain');
+            });
+
+            const hList = document.getElementById('formHopsList');
+            hList.innerHTML = '';
+            rec.querySelectorAll('HOP').forEach(h => {
+              const nm = h.querySelector('NAME')?.textContent?.trim() || 'Hop';
+              const kg = parseFloat(h.querySelector('AMOUNT')?.textContent) || 0;
+              const tm = Math.round(parseFloat(h.querySelector('TIME')?.textContent) || 0);
+              const u = h.querySelector('USE')?.textContent?.trim() || 'Boil';
+              const useMapped = /dry/i.test(u) ? 'Dry Hop' : /aroma|whirl/i.test(u) ? 'Flameout' : 'Boil';
+              addHopRow(nm, (kg * 35.274).toFixed(2), tm, useMapped);
+            });
+
+            const ms = rec.querySelector('MASH_STEP');
+            if (ms) {
+              const c = parseFloat(ms.querySelector('STEP_TEMP')?.textContent);
+              const dur = parseFloat(ms.querySelector('STEP_TIME')?.textContent);
+              if (Number.isFinite(c)) document.getElementById('formMashTemp').value = Math.round((c * 9) / 5 + 32);
+              if (Number.isFinite(dur)) document.getElementById('formMashTime').value = Math.round(dur);
+            }
+
+            updateFormAbvPreview();
+            switchAddTab('manual');
+            showToast('BeerXML imported — review & save!', 'success');
+          } catch (err) {
+            showToast('Could not parse BeerXML file', 'error');
+          }
+        } else {
+          try {
+            const json = JSON.parse(content);
+            const rec = json.beerjson?.recipes?.[0] || json;
+            document.getElementById('formName').value = rec.name || 'Imported JSON Recipe';
+            document.getElementById('formStyle').value = rec.style?.name || rec.style || '';
+            if (rec.og) document.getElementById('formOG').value = rec.og;
+            if (rec.fg) document.getElementById('formFG').value = rec.fg;
+            if (rec.ibu) document.getElementById('formIBU').value = rec.ibu;
+            document.getElementById('formSource').value = `JSON (${file.name})`;
+            updateFormAbvPreview();
+            switchAddTab('manual');
+            showToast('JSON recipe loaded into form', 'success');
+          } catch (err) {
+            showToast('Invalid JSON recipe file', 'error');
+          }
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Export All Recipes to BeerXML 1.0
+    function exportAllBeerXml() {
+      const xmlRecipes = state.recipes.map(r => `
+  <RECIPE>
+    <NAME>${escapeHtml(r.name)}</NAME>
+    <VERSION>1</VERSION>
+    <TYPE>${escapeHtml(r.method)}</TYPE>
+    <STYLE><NAME>${escapeHtml(r.style || 'Custom')}</NAME><VERSION>1</VERSION></STYLE>
+    <BATCH_SIZE>${((Number(r.batchSizeGal) || 5) * 3.78541).toFixed(2)}</BATCH_SIZE>
+    <BOIL_TIME>${r.boilTimeMin || 60}</BOIL_TIME>
+    <OG>${r.targetOG || 1.050}</OG>
+    <FG>${r.targetFG || 1.012}</FG>
+    <IBU>${r.ibu || 30}</IBU>
+    <EST_COLOR>${r.srm || 8}</EST_COLOR>
+    <FERMENTABLES>${(r.fermentables || []).map(f => `
+      <FERMENTABLE><NAME>${escapeHtml(f.name)}</NAME><VERSION>1</VERSION><TYPE>${escapeHtml(f.type)}</TYPE><AMOUNT>${((Number(f.amountLb) || 0) * 0.453592).toFixed(3)}</AMOUNT></FERMENTABLE>`).join('')}
+    </FERMENTABLES>
+    <HOPS>${(r.hops || []).map(h => `
+      <HOP><NAME>${escapeHtml(h.name)}</NAME><VERSION>1</VERSION><AMOUNT>${((Number(h.amountOz) || 0) * 0.0283495).toFixed(4)}</AMOUNT><USE>${escapeHtml(h.use)}</USE><TIME>${h.timeMin || 0}</TIME></HOP>`).join('')}
+    </HOPS>
+    <YEASTS><YEAST><NAME>${escapeHtml(r.yeast || 'Ale Yeast')}</NAME><VERSION>1</VERSION></YEAST></YEASTS>
+    <NOTES>${escapeHtml(r.notes || '')}</NOTES>
+  </RECIPE>`).join('');
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<RECIPES>${xmlRecipes}\n</RECIPES>`;
+      downloadFile(xml, 'brewlog_recipes.xml', 'application/xml');
+      showToast('Exported BeerXML file', 'success');
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================================
+    // 10. START BREW SESSION MODAL
+    // =========================================================================
+    function openStartBrewModal(preselectRecipeId) {
+      if (state.recipes.length === 0) {
+        showToast('Add a recipe first before starting a brew session', 'error');
+        return;
+      }
+      const sel = document.getElementById('newBrewRecipeSelect');
+      sel.innerHTML = state.recipes.map(r => `<option value="${r.id}" ${r.id === preselectRecipeId ? 'selected' : ''}>${escapeHtml(r.name)} (${r.method})</option>`).join('');
+      document.getElementById('newBrewDateInput').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('newBrewNotesInput').value = '';
+      document.getElementById('startBrewModal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 11. EVENT WIRING & INITIALIZATION
+    // =========================================================================
+    function init() {
+      applyTheme();
+
+      // Navigation buttons
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.nav));
+      });
+
+      // Header & Quick buttons
+      document.getElementById('headerThemeBtn').addEventListener('click', () => {
+        state.settings.darkMode = !state.settings.darkMode;
+        saveState();
+        applyTheme();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('headerAddRecipeBtn').addEventListener('click', () => openAddRecipeModal('manual'));
+      document.getElementById('sidebarAddRecipeBtn').addEventListener('click', () => openAddRecipeModal('manual'));
+      document.getElementById('quickScanBtn').addEventListener('click', () => openAddRecipeModal('ocr'));
+      document.getElementById('quickImportBtn').addEventListener('click', () => openAddRecipeModal('import'));
+      document.getElementById('quickManualBtn').addEventListener('click', () => openAddRecipeModal('manual'));
+
+      // Recipes search & method pills
+      document.getElementById('recipeSearchInput').addEventListener('input', renderRecipesView);
+      document.querySelectorAll('.method-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          recipeMethodFilter = btn.dataset.method;
+          renderRecipesView();
+        });
+      });
+
+      // Recipe Detail Modal buttons
+      document.getElementById('closeRecipeDetailBtn').addEventListener('click', () => {
+        document.getElementById('recipeDetailModal').classList.add('hidden');
+      });
+      document.getElementById('detailStartBrewBtn').addEventListener('click', () => {
+        document.getElementById('recipeDetailModal').classList.add('hidden');
+        openStartBrewModal(selectedDetailRecipeId);
+      });
+      document.getElementById('detailCompareBatchesBtn').addEventListener('click', () => {
+        compareRecipeId = selectedDetailRecipeId;
+        selectedCompareBatchIds = new Set(state.batches.filter(b => b.recipeId === compareRecipeId).map(b => b.id));
+        document.getElementById('recipeDetailModal').classList.add('hidden');
+        switchView('compare');
+      });
+      document.getElementById('detailDeleteRecipeBtn').addEventListener('click', () => {
+        const rec = state.recipes.find(r => r.id === selectedDetailRecipeId);
+        if (!rec) return;
+        showConfirm('Delete Recipe?', `Delete "${rec.name}" and all brew sessions under it?`, () => {
+          state.recipes = state.recipes.filter(r => r.id !== selectedDetailRecipeId);
+          state.batches = state.batches.filter(b => b.recipeId !== selectedDetailRecipeId);
+          saveState();
+          document.getElementById('recipeDetailModal').classList.add('hidden');
+          renderRecipesView();
+          updateActiveBadges();
+          showToast('Recipe deleted');
+        });
+      });
+
+      // Add Recipe Modal tabs & form
+      document.getElementById('closeAddRecipeBtn').addEventListener('click', () => document.getElementById('addRecipeModal').classList.add('hidden'));
+      document.getElementById('cancelManualRecipeBtn').addEventListener('click', () => document.getElementById('addRecipeModal').classList.add('hidden'));
+      document.querySelectorAll('.add-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchAddTab(btn.dataset.addtab));
+      });
+      document.getElementById('addFermentableRowBtn').addEventListener('click', () => addFermentableRow());
+      document.getElementById('addHopRowBtn').addEventListener('click', () => addHopRow());
+      document.getElementById('formOG').addEventListener('input', updateFormAbvPreview);
+      document.getElementById('formFG').addEventListener('input', updateFormAbvPreview);
+
+      // Photo OCR handler
+      document.getElementById('ocrImageInput').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const imgEl = document.getElementById('ocrPreviewImg');
+        imgEl.src = URL.createObjectURL(file);
+        imgEl.classList.remove('hidden');
+
+        const progWrap = document.getElementById('ocrProgressWrap');
+        const progBar = document.getElementById('ocrProgressBar');
+        const statusEl = document.getElementById('ocrStatusText');
+        progWrap.classList.remove('hidden');
+        progBar.style.width = '10%';
+        statusEl.textContent = 'Reading recipe photo on device...';
+
+        try {
+          if (typeof Tesseract === 'undefined') throw new Error('OCR engine unavailable offline');
+          const result = await Tesseract.recognize(file, 'eng', {
+            logger: info => {
+              if (info.status === 'recognizing text') {
+                const pct = Math.round((info.progress || 0) * 100);
+                progBar.style.width = `${pct}%`;
+                statusEl.textContent = `Scanning text... ${pct}%`;
+              }
+            }
+          });
+          document.getElementById('ocrRawText').value = result.data.text || '';
+          progBar.style.width = '100%';
+          statusEl.textContent = 'Scan complete! Review text below and tap Parse.';
+          showToast('Recipe photo scanned!', 'success');
+        } catch (err) {
+          statusEl.textContent = 'Offline OCR could not initialize. You can still type or paste the recipe text below.';
+          showToast('OCR unavailable offline — type or paste text below', 'error');
+        }
+      });
+
+      document.getElementById('parseOcrToFormBtn').addEventListener('click', () => {
+        parseRecipeTextIntoForm(document.getElementById('ocrRawText').value, 'Photo Scan (OCR)');
+      });
+
+      // Clone / BeerXML Import handlers
+      document.getElementById('recipeFileImportInput').addEventListener('change', e => {
+        if (e.target.files[0]) importRecipeFile(e.target.files[0]);
+      });
+      document.getElementById('loadSampleCloneBtn').addEventListener('click', () => {
+        document.getElementById('clonePasteTextarea').value =
+`Bell's Two Hearted Ale Clone
+Style: American IPA
+Batch Size: 5 gal
+Boil Time: 60 min
+OG: 1.064
+FG: 1.012
+IBU: 55
+SRM: 7
+Mash: 152 F for 60 min
+10 lb 2-Row Pale Malt
+2 lb Vienna Malt
+0.5 lb Crystal 20L
+1.0 oz Centennial @ 60 min
+1.0 oz Centennial @ 15 min
+1.0 oz Centennial @ 5 min
+1.5 oz Centennial @ 0 min (Flameout)
+2.0 oz Centennial Dry Hop
+Yeast: Safale US-05 / Bell's House Strain`;
+      });
+      document.getElementById('parseCloneTextBtn').addEventListener('click', () => {
+        parseRecipeTextIntoForm(document.getElementById('clonePasteTextarea').value, 'Clone Site Import');
+      });
+
+      // Save Manual Recipe
+      document.getElementById('addTab-manual').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('formName').value.trim();
+        if (!name) return;
+
+        const fermentables = [...document.querySelectorAll('#formFermentablesList > div')].map(row => ({
+          name: row.querySelector('.ferm-name').value.trim(),
+          amountLb: parseFloat(row.querySelector('.ferm-amt').value) || 0,
+          type: row.querySelector('.ferm-type').value
+        })).filter(f => f.name);
+
+        const hops = [...document.querySelectorAll('#formHopsList > div')].map(row => ({
+          name: row.querySelector('.hop-name').value.trim(),
+          amountOz: parseFloat(row.querySelector('.hop-amt').value) || 0,
+          timeMin: parseInt(row.querySelector('.hop-time').value, 10) || 0,
+          use: row.querySelector('.hop-use').value
+        })).filter(h => h.name);
+
+        const method = document.getElementById('formMethod').value;
+        const mashTemp = parseFloat(document.getElementById('formMashTemp').value) || 152;
+        const mashTime = parseInt(document.getElementById('formMashTime').value, 10) || 60;
+
+        const newRec = {
+          id: 'rec_' + Date.now(),
+          name,
+          style: document.getElementById('formStyle').value.trim() || 'Custom Style',
+          method,
+          batchSizeGal: parseFloat(document.getElementById('formBatchSize').value) || 5.0,
+          boilTimeMin: parseInt(document.getElementById('formBoilTime').value, 10) || 60,
+          targetOG: parseFloat(document.getElementById('formOG').value) || 1.055,
+          targetFG: parseFloat(document.getElementById('formFG').value) || 1.012,
+          ibu: parseInt(document.getElementById('formIBU').value, 10) || 35,
+          srm: parseInt(document.getElementById('formSrm').value, 10) || 8,
+          fermentables,
+          hops,
+          mashSteps: [{ name: method === 'Extract' ? 'Specialty Steep' : 'Single Infusion Mash', tempF: mashTemp, durationMin: mashTime }],
+          yeast: document.getElementById('formYeast').value.trim() || 'Ale Yeast',
+          fermTempF: parseFloat(document.getElementById('formFermTemp').value) || 66,
+          carbonationVols: 2.5,
+          waterNotes: '',
+          notes: document.getElementById('formNotes').value.trim(),
+          source: document.getElementById('formSource').value.trim() || 'Manual Entry'
+        };
+
+        state.recipes.unshift(newRec);
+        saveState();
+        document.getElementById('addRecipeModal').classList.add('hidden');
+        document.getElementById('addTab-manual').reset();
+        document.getElementById('formFermentablesList').innerHTML = '';
+        document.getElementById('formHopsList').innerHTML = '';
+        switchView('recipes');
+        showToast(`Saved "${newRec.name}"!`, 'success');
+      });
+
+      // Active Brew Day Controls
+      document.getElementById('activeBatchSelect').addEventListener('change', e => {
+        stopTimer();
+        timerStepIndex = 0;
+        timerSecondsLeft = 0;
+        activeBatchId = e.target.value;
+        renderBrewDayView();
+      });
+      document.getElementById('startNewBrewFromTrackerBtn').addEventListener('click', () => openStartBrewModal());
+
+      // Start Brew Modal
+      document.getElementById('closeStartBrewBtn').addEventListener('click', () => document.getElementById('startBrewModal').classList.add('hidden'));
+      document.getElementById('cancelStartBrewBtn').addEventListener('click', () => document.getElementById('startBrewModal').classList.add('hidden'));
+      document.getElementById('confirmStartBrewBtn').addEventListener('click', () => {
+        const recipeId = document.getElementById('newBrewRecipeSelect').value;
+        const brewDate = document.getElementById('newBrewDateInput').value || new Date().toISOString().slice(0, 10);
+        const brewNotes = document.getElementById('newBrewNotesInput').value.trim();
+        const existing = state.batches.filter(b => b.recipeId === recipeId);
+        const nextNum = existing.length ? Math.max(...existing.map(b => b.batchNumber)) + 1 : 1;
+        const rec = state.recipes.find(r => r.id === recipeId);
+
+        const newBatch = {
+          id: 'bat_' + Date.now(),
+          recipeId,
+          batchNumber: nextNum,
+          brewDate,
+          status: 'Brewing',
+          actualMashTempF: rec?.mashSteps?.[0]?.tempF || null,
+          actualMashPh: null,
+          preBoilVolGal: null,
+          preBoilGravity: null,
+          fermenterVolGal: rec?.batchSizeGal || 5.0,
+          actualOG: null,
+          actualFG: null,
+          mashEfficiencyPct: null,
+          brewhouseEfficiencyPct: null,
+          carbonationVols: rec?.carbonationVols || 2.5,
+          primingSugarOz: null,
+          brewNotes,
+          completedSteps: [],
+          fermentationLogs: [],
+          tasting: { aroma: 0, appearance: 0, flavor: 0, mouthfeel: 0, overall: 0, notes: '', nextTimeChanges: '' }
+        };
+
+        state.batches.unshift(newBatch);
+        activeBatchId = newBatch.id;
+        stopTimer();
+        timerStepIndex = 0;
+        timerSecondsLeft = 0;
+        saveState();
+        document.getElementById('startBrewModal').classList.add('hidden');
+        switchView('brewday');
+        showToast(`Started ${rec?.name} Batch #${nextNum}!`, 'success');
+      });
+
+      // Compare View selector
+      document.getElementById('compareRecipeSelect').addEventListener('change', e => {
+        compareRecipeId = e.target.value;
+        selectedCompareBatchIds = new Set(
+          state.batches.filter(b => compareRecipeId === '__ALL__' || b.recipeId === compareRecipeId).map(b => b.id)
+        );
+        renderCompareView();
+      });
+
+      // Settings Controls
+      document.getElementById('settingUnits').addEventListener('change', e => {
+        state.settings.units = e.target.value;
+        saveState();
+        showToast(`Switched to ${state.settings.units} units`);
+      });
+      document.getElementById('settingGravityUnit').addEventListener('change', e => {
+        state.settings.gravityUnit = e.target.value;
+        saveState();
+        showToast(`Gravity set to ${state.settings.gravityUnit}`);
+      });
+      document.getElementById('settingDarkMode').addEventListener('change', e => {
+        state.settings.darkMode = e.target.checked;
+        saveState();
+        applyTheme();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('metricsSelectAllBtn').addEventListener('click', () => {
+        METRIC_DEFINITIONS.forEach(d => { state.settings.metrics[d.key] = true; });
+        saveState();
+        renderSettingsView();
+        showToast('All metrics enabled');
+      });
+      document.getElementById('metricsSimplePresetBtn').addEventListener('click', () => {
+        METRIC_DEFINITIONS.forEach(d => {
+          state.settings.metrics[d.key] = (d.key === 'fermTemp' || d.key === 'tasting');
+        });
+        saveState();
+        renderSettingsView();
+        showToast('Simple preset applied (OG/FG/ABV, Ferm Temp, Tasting)');
+      });
+
+      // Backup & Export Controls
+      document.getElementById('exportJsonBackupBtn').addEventListener('click', () => {
+        downloadFile(JSON.stringify(state, null, 2), `brewlog_backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+        showToast('Backup JSON downloaded', 'success');
+      });
+      document.getElementById('importJsonBackupInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!Array.isArray(parsed.recipes) || !Array.isArray(parsed.batches)) throw new Error('Invalid backup');
+            state = parsed;
+            state.settings = state.settings || {};
+            state.settings.metrics = Object.assign(buildDefaultMetrics(), state.settings.metrics || {});
+            saveState();
+            applyTheme();
+            switchView('recipes');
+            showToast('Backup restored!', 'success');
+          } catch (err) {
+            showToast('Invalid BrewLog backup file', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+      document.getElementById('exportBeerXmlBtn').addEventListener('click', exportAllBeerXml);
+
+      document.getElementById('clearSampleDataBtn').addEventListener('click', () => {
+        showConfirm('Clear All Recipes & Batches?', 'This clears all current recipes and brew logs so you can start with a clean slate.', () => {
+          state.recipes = [];
+          state.batches = [];
+          activeBatchId = null;
+          stopTimer();
+          saveState();
+          switchView('recipes');
+          showToast('All data cleared');
+        });
+      });
+
+      document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
+        showConfirm('Restore Demo Data?', 'Replace current data with the pre-loaded sample recipes and brew batches?', () => {
+          state = createDemoState();
+          saveState();
+          applyTheme();
+          switchView('recipes');
+          showToast('Demo data restored', 'success');
+        });
+      });
+
+      // Confirm Modal buttons
+      document.getElementById('confirmModalCancel').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('confirmModalOk').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (typeof confirmCallback === 'function') confirmCallback();
+        confirmCallback = null;
+      });
+
+      // Initial render
+      switchView('recipes');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
